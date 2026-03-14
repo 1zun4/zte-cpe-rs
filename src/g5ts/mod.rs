@@ -25,13 +25,14 @@
 mod tests;
 
 pub mod commands;
+mod aes;
+
+use aes::{decrypt_base64, encrypt_base64};
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aes_gcm::aead::Aead;
-use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
 use anyhow::{anyhow, bail, Context, Result};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -39,7 +40,7 @@ use reqwest::header::{CONTENT_TYPE, REFERER};
 use rsa::pkcs8::DecodePublicKey;
 use rsa::Pkcs1v15Encrypt;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::bands::LteBand;
 use crate::{
@@ -49,6 +50,7 @@ use crate::{
 use commands::UbusCommand;
 
 const NULL_SESSION: &str = "00000000000000000000000000000000";
+
 
 fn gt5s_net_select_value(preference: BearerPreference) -> Result<&'static str> {
     match preference {
@@ -256,43 +258,6 @@ impl G5tsClient {
 
     /// AES-256-GCM encrypt a plaintext string.
     /// Returns base64(hex(iv_12) + hex(tag_16) + hex(ciphertext)) matching the JS format.
-    fn aes_encrypt(&self, plaintext: &str) -> Result<String> {
-        let key_bytes = self
-            .aes_key
-            .ok_or_else(|| anyhow!("Encryption not set up; call setup_encryption first"))?;
-
-        // JS does hexToBytes(oo) where oo is the hex string; that gives back the original 32 bytes
-        let cipher = Aes256Gcm::new_from_slice(&key_bytes)
-            .map_err(|e| anyhow!("Failed to create AES cipher: {}", e))?;
-
-        let mut iv = [0u8; 12];
-        use rand::RngCore;
-        rand::thread_rng().fill_bytes(&mut iv);
-        let nonce = Nonce::from_slice(&iv);
-
-        let ciphertext = cipher
-            .encrypt(nonce, plaintext.as_bytes())
-            .map_err(|e| anyhow!("AES-GCM encryption failed: {}", e))?;
-
-        // AES-GCM appends the 16-byte tag to ciphertext
-        let ct_len = ciphertext.len() - 16;
-        let tag = &ciphertext[ct_len..];
-        let ct = &ciphertext[..ct_len];
-
-        let iv_hex: String = iv.iter().map(|b| format!("{:02x}", b)).collect();
-        let tag_hex: String = tag.iter().map(|b| format!("{:02x}", b)).collect();
-        let ct_hex: String = ct.iter().map(|b| format!("{:02x}", b)).collect();
-
-        // Convert hex string to bytes for base64
-        let combined_hex = format!("{}{}{}", iv_hex, tag_hex, ct_hex);
-        let combined_bytes: Vec<u8> = (0..combined_hex.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&combined_hex[i..i + 2], 16).unwrap())
-            .collect();
-
-        Ok(BASE64.encode(&combined_bytes))
-    }
-
 
     /// Send a ubus command using the current session token.
     pub async fn send_command<T: UbusCommand>(&self, command: &T) -> Result<Value> {
@@ -408,6 +373,7 @@ impl RouterClient for G5tsClient {
             .await
             .context("Failed to logout")?;
         self.session = NULL_SESSION.to_string();
+        self.aes_key = None;
         Ok(())
     }
 
@@ -512,41 +478,40 @@ impl RouterClient for G5tsClient {
     }
 
     async fn get_status(&self) -> Result<Value> {
-        let sim_info = self
-            .send_command(&commands::GetSimInfoCommand::default())
+        let sim_info = self.get_sim_info()
             .await
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
 
         let wwan = self
             .send_command(&commands::GetWwanIfaceCommand::default())
             .await
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
 
         let device_info = self
             .uci_get("zwrt_zte_mdm", Some("device_info"))
             .await
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
 
         let common_config = self
             .uci_get("zwrt_common_info", Some("common_config"))
             .await
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
 
         let router_status = self
             .send_command(&commands::GetRouterStatusCommand::default())
             .await
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
 
         let device_values = device_info
             .get("values")
             .cloned()
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
         let common_values = common_config
             .get("values")
             .cloned()
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
 
-        Ok(serde_json::json!({
+        Ok(json!({
             "sim_info": sim_info,
             "wwan": wwan,
             "device_info": device_values,
@@ -657,11 +622,12 @@ impl RouterClient for G5tsClient {
             PdpType::IPv4v6 => "IPv4v6",
         };
 
-        let encrypted_password = if profile.password.is_empty() {
-            self.aes_encrypt("")?  
-        } else {
-            self.aes_encrypt(&profile.password)?
-        };
+        let key = self
+            .aes_key
+            .as_ref()
+            .ok_or_else(|| anyhow!("Encryption not set up; call setup_encryption first"))?;
+
+        let encrypted_password = encrypt_base64(key, if profile.password.is_empty() { "" } else { &profile.password })?;
 
         self.send_command(&commands::ModifyManuApnCommand {
             profile_name: profile.profile_name.clone(),
@@ -811,31 +777,55 @@ impl RouterClient for G5tsClient {
     }
 
     async fn get_sim_info(&self) -> Result<Value> {
-        self.send_command(&commands::GetSimInfoCommand::default())
+        let mut sim_info = self
+            .send_command(&commands::GetSimInfoCommand::default())
             .await
-            .context("Failed to get SIM info")
-    }
+            .context("Failed to get SIM info")?;
 
+        if let Some(key) = self.aes_key.as_ref() {
+            if let Some(val) = sim_info
+                .get("sim_imsi")
+                .and_then(|v| v.as_str())
+                .and_then(|s| decrypt_base64(key, s).ok())
+            {
+                sim_info["sim_imsi"] = json!(val);
+            }
+
+            if let Some(val) = sim_info
+                .get("msisdn")
+                .and_then(|v| v.as_str())
+                .and_then(|s| decrypt_base64(key, s).ok())
+            {
+                sim_info["msisdn"] = json!(val);
+            }
+        }
+
+        Ok(sim_info)
+    }
+}
+
+#[allow(dead_code)]
+impl G5tsClient {
     async fn get_device_info(&self) -> Result<Value> {
         let device_info = self
             .uci_get("zwrt_zte_mdm", Some("device_info"))
             .await
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
         let common_config = self
             .uci_get("zwrt_common_info", Some("common_config"))
             .await
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
 
         let device_values = device_info
             .get("values")
             .cloned()
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
         let common_values = common_config
             .get("values")
             .cloned()
-            .unwrap_or(serde_json::json!({}));
+            .unwrap_or(json!({}));
 
-        Ok(serde_json::json!({
+        Ok(json!({
             "device_info": device_values,
             "common_config": common_values,
         }))
@@ -853,7 +843,7 @@ impl RouterClient for G5tsClient {
             .unwrap_or(0);
 
         if total == 0 {
-            return Ok(serde_json::json!({"devices": []}));
+            return Ok(json!({"devices": []}));
         }
 
         let lan_list = self
