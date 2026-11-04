@@ -56,6 +56,8 @@ A Rust library for interacting with ZTE devices, such as the GigaCube ZTE MF289F
 | Power off, factory reset, reboot schedule | No | Yes |
 | TR-069, Wi-Fi sleep schedule, thermal policy | No | Yes |
 | VoIP (SIP account) | No | Yes |
+| Root shell over LAN | No | Yes |
+| Persistent adb root access | No | Yes |
 
 ## Installation
 
@@ -82,6 +84,42 @@ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD status
 zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD sms list
 zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD sms send -m "Hello" +491701234567
 zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD data stats --pretty
+zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell "cat /proc/version"
+zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell
+```
+
+`shell` runs a command as root over the LAN, or opens an interactive root shell when no command is given. The first call installs a transport in the firewall include that serves `/bin/sh` on TCP 31337.
+
+```sh
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell id
+uid=0(root) gid=0(root)
+
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell uname -a
+Linux OpenWrt 5.4.154 #1 SMP PREEMPT aarch64 GNU/Linux
+```
+
+Omit the command for an interactive shell:
+
+```console
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell
+BusyBox v1.34.1 built-in shell (ash)
+/ # cat /proc/uptime
+1234.56 9876.54
+/ # exit
+```
+
+`adb enable` persists a root adb daemon on TCP 5555 (survives reboot); `adb disable` restores the loopback default.
+
+```sh
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD adb enable
+ok
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD adb status --pretty
+{
+  "port": 5555,
+  "listening": true
+}
+$ adb connect 192.168.0.1:5555 && adb shell id
+uid=0(root) gid=0(root)
 ```
 
 `zte-cpe-rs --help` lists all commands. Most groups are G5TS only.
@@ -126,6 +164,7 @@ This project was inspired by and uses code from:
 - [ZTE-MC-Home-assistant](https://github.com/Kajkac/ZTE-MC-Home-assistant/blob/master/python_scripts/zte_tool.py)
 - [zte-cpe](https://github.com/SpeckyYT/zte-cpe)
 - [zte-v3.0b.min.txt](https://miononno.it/files/zte-v3.0b.min.txt)
+- [mariusangelmann](https://github.com/mariusangelmann)
 
 ## License
 

@@ -1,31 +1,38 @@
 //! `<group> <action>` commands. Most of them are G5TS only.
 
+use crate::cli::client::Client;
 use anyhow::Result;
 use clap::Subcommand;
-use crate::cli::client::Client;
 
-mod network;
-mod data;
+mod adb;
 mod apn;
-mod sim;
-mod device;
-mod lan;
-mod firewall;
-mod qos;
-mod parental;
+mod data;
 mod ddns;
+mod device;
 mod diagnostics;
-mod wlan;
+mod firewall;
+mod lan;
 mod mesh;
-mod web;
-mod time;
-mod vpn;
-mod voip;
-mod update;
+mod network;
+mod parental;
+mod qos;
+mod shell;
+mod sim;
 mod system;
+mod time;
+mod update;
+mod voip;
+mod vpn;
+mod web;
+mod wlan;
 
 #[derive(Subcommand, Debug, Clone, PartialEq, Eq)]
 pub enum GroupCommand {
+    /// Enable, disable or check persistent adb root access
+    #[command(subcommand)]
+    Adb(adb::Cmd),
+    /// Run a root shell command, or open an interactive shell
+    Shell(shell::Cmd),
     /// Mobile network: signal, network selection, band and cell locks, antennas
     #[command(subcommand)]
     Network(network::Cmd),
@@ -87,6 +94,8 @@ pub enum GroupCommand {
 
 pub async fn run(client: &mut Client, command: GroupCommand) -> Result<()> {
     match command {
+        GroupCommand::Adb(cmd) => adb::run(client, cmd).await,
+        GroupCommand::Shell(cmd) => shell::run(client, cmd).await,
         GroupCommand::Network(cmd) => network::run(client, cmd).await,
         GroupCommand::Data(cmd) => data::run(client, cmd).await,
         GroupCommand::Apn(cmd) => apn::run(client, cmd).await,
