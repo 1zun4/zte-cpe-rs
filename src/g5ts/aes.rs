@@ -1,6 +1,6 @@
 use aes_gcm::aead::Aead;
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use rand::RngCore;
@@ -29,7 +29,7 @@ pub(crate) fn decrypt_base64(key: &[u8; 32], b64: &str) -> Result<String> {
         .decrypt(nonce, combined.as_ref())
         .map_err(|e| anyhow!("AES-GCM decrypt failed: {}", e))?;
 
-    Ok(String::from_utf8(decrypted).map_err(|e| anyhow!("UTF-8 decode failed: {}", e))?)
+    String::from_utf8(decrypted).map_err(|e| anyhow!("UTF-8 decode failed: {}", e))
 }
 
 /// Encrypt plaintext using AES-256-GCM and return router-compatible base64.

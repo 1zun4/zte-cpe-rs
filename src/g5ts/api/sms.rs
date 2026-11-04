@@ -122,21 +122,19 @@ pub struct SmsStatusReport {
     pub timestamp: Option<DateTime<FixedOffset>>,
 }
 
-
 /// GSM 03.38 basic characters (as UTF-16 code units) the web UI treats as 7-bit.
 const GSM7_TABLE: &[u16] = &[
-    0x000A, 0x000C, 0x000D, 0x0020, 0x0021, 0x0022, 0x0023, 0x0024, 0x0025, 0x0026, 0x0027,
-    0x0028, 0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x002E, 0x002F, 0x0030, 0x0031, 0x0032,
-    0x0033, 0x0034, 0x0035, 0x0036, 0x0037, 0x0038, 0x0039, 0x003A, 0x003B, 0x003C, 0x003D,
-    0x003E, 0x003F, 0x0040, 0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x0047, 0x0048,
-    0x0049, 0x004A, 0x004B, 0x004C, 0x004D, 0x004E, 0x004F, 0x0050, 0x0051, 0x0052, 0x0053,
-    0x0054, 0x0055, 0x0056, 0x0057, 0x0058, 0x0059, 0x005A, 0x005B, 0x005C, 0x005D, 0x005E,
-    0x005F, 0x0061, 0x0062, 0x0063, 0x0064, 0x0065, 0x0066, 0x0067, 0x0068, 0x0069, 0x006A,
-    0x006B, 0x006C, 0x006D, 0x006E, 0x006F, 0x0070, 0x0071, 0x0072, 0x0073, 0x0074, 0x0075,
-    0x0076, 0x0077, 0x0078, 0x0079, 0x007A, 0x007B, 0x007C, 0x007D, 0x007E, 0x00A0, 0x00A1,
-    0x00A3, 0x00A4, 0x00A5, 0x00A7, 0x00BF, 0x00C4, 0x00C5, 0x00C6, 0x00C7, 0x00C9, 0x00D1,
-    0x00D6, 0x00D8, 0x00DC, 0x00DF, 0x00E0, 0x00E4, 0x00E5, 0x00E6, 0x00E8, 0x00E9, 0x00EC,
-    0x00F1, 0x00F2, 0x00F6, 0x00F8, 0x00F9, 0x00FC, 0x0393, 0x0394, 0x0398, 0x039B, 0x039E,
+    0x000A, 0x000C, 0x000D, 0x0020, 0x0021, 0x0022, 0x0023, 0x0024, 0x0025, 0x0026, 0x0027, 0x0028,
+    0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x002E, 0x002F, 0x0030, 0x0031, 0x0032, 0x0033, 0x0034,
+    0x0035, 0x0036, 0x0037, 0x0038, 0x0039, 0x003A, 0x003B, 0x003C, 0x003D, 0x003E, 0x003F, 0x0040,
+    0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x0047, 0x0048, 0x0049, 0x004A, 0x004B, 0x004C,
+    0x004D, 0x004E, 0x004F, 0x0050, 0x0051, 0x0052, 0x0053, 0x0054, 0x0055, 0x0056, 0x0057, 0x0058,
+    0x0059, 0x005A, 0x005B, 0x005C, 0x005D, 0x005E, 0x005F, 0x0061, 0x0062, 0x0063, 0x0064, 0x0065,
+    0x0066, 0x0067, 0x0068, 0x0069, 0x006A, 0x006B, 0x006C, 0x006D, 0x006E, 0x006F, 0x0070, 0x0071,
+    0x0072, 0x0073, 0x0074, 0x0075, 0x0076, 0x0077, 0x0078, 0x0079, 0x007A, 0x007B, 0x007C, 0x007D,
+    0x007E, 0x00A0, 0x00A1, 0x00A3, 0x00A4, 0x00A5, 0x00A7, 0x00BF, 0x00C4, 0x00C5, 0x00C6, 0x00C7,
+    0x00C9, 0x00D1, 0x00D6, 0x00D8, 0x00DC, 0x00DF, 0x00E0, 0x00E4, 0x00E5, 0x00E6, 0x00E8, 0x00E9,
+    0x00EC, 0x00F1, 0x00F2, 0x00F6, 0x00F8, 0x00F9, 0x00FC, 0x0393, 0x0394, 0x0398, 0x039B, 0x039E,
     0x03A0, 0x03A3, 0x03A6, 0x03A8, 0x03A9, 0x20AC,
 ];
 
@@ -192,11 +190,8 @@ pub fn parse_sms_date(date: &str) -> Option<DateTime<FixedOffset>> {
     }
     let num = |i: usize| parts[i].parse::<u32>().ok();
     let year = 2000 + num(0)? as i32;
-    let naive = NaiveDate::from_ymd_opt(year, num(1)?, num(2)?)?.and_hms_opt(
-        num(3)?,
-        num(4)?,
-        num(5)?,
-    )?;
+    let naive =
+        NaiveDate::from_ymd_opt(year, num(1)?, num(2)?)?.and_hms_opt(num(3)?, num(4)?, num(5)?)?;
     let quarters: i32 = parts.get(6).and_then(|z| z.parse().ok()).unwrap_or(0);
     let offset = FixedOffset::east_opt(quarters * 15 * 60)?;
     offset.from_local_datetime(&naive).single()
@@ -307,8 +302,14 @@ impl G5tsClient {
     }
 
     /// Without decrypting or decoding.
-    pub async fn sms_messages_raw(&self, command: &GetSmsDataCommand) -> Result<Vec<RawSmsMessage>> {
-        let raw: RawSmsList = self.call(command).await.context("Failed to get SMS messages")?;
+    pub async fn sms_messages_raw(
+        &self,
+        command: &GetSmsDataCommand,
+    ) -> Result<Vec<RawSmsMessage>> {
+        let raw: RawSmsList = self
+            .call(command)
+            .await
+            .context("Failed to get SMS messages")?;
         Ok(raw.messages)
     }
 
@@ -388,9 +389,12 @@ impl G5tsClient {
         if ids.is_empty() {
             return Ok(());
         }
-        self.send(&ModifySmsTagCommand { id: join_ids(ids), tag: 0 })
-            .await
-            .context("Failed to mark SMS as read")?;
+        self.send(&ModifySmsTagCommand {
+            id: join_ids(ids),
+            tag: 0,
+        })
+        .await
+        .context("Failed to mark SMS as read")?;
         Ok(())
     }
 
@@ -415,13 +419,19 @@ impl G5tsClient {
 
     /// `true` once the SMS subsystem has finished initializing.
     pub async fn sms_ready(&self) -> Result<bool> {
-        Ok(self.sms_cmd_status(SmsCmd::Init).await?.sms_cmd_status_result == Some(3))
+        Ok(self
+            .sms_cmd_status(SmsCmd::Init)
+            .await?
+            .sms_cmd_status_result
+            == Some(3))
     }
 
     pub async fn sms_cmd_status(&self, cmd: SmsCmd) -> Result<SmsCmdStatus> {
-        self.call(&GetSmsCmdStatusCommand { sms_cmd: cmd as i32 })
-            .await
-            .context("Failed to get SMS command status")
+        self.call(&GetSmsCmdStatusCommand {
+            sms_cmd: cmd as i32,
+        })
+        .await
+        .context("Failed to get SMS command status")
     }
 
     async fn wait_sms_cmd(&self, cmd: SmsCmd) -> Result<()> {
@@ -451,7 +461,9 @@ impl G5tsClient {
     }
 
     fn decode_number(&self, encrypted: &str, hex: bool) -> Result<String> {
-        let plain = self.decrypt(encrypted).context("Failed to decrypt SMS number")?;
+        let plain = self
+            .decrypt(encrypted)
+            .context("Failed to decrypt SMS number")?;
         Ok(if hex && looks_like_hex16(&plain) {
             decode_sms_text(&plain)
         } else {
@@ -460,7 +472,9 @@ impl G5tsClient {
     }
 
     fn decode_sms(&self, m: RawSmsMessage, number_hex: bool) -> Result<SmsMessage> {
-        let content = self.decrypt(&m.content).context("Failed to decrypt SMS content")?;
+        let content = self
+            .decrypt(&m.content)
+            .context("Failed to decrypt SMS content")?;
         Ok(SmsMessage {
             id: sms_id(&m)?,
             number: self.decode_number(&m.number, number_hex)?,
@@ -502,7 +516,10 @@ mod tests {
 
     #[test]
     fn encoding_detection() {
-        assert_eq!(SmsEncoding::detect("Hello World 123 äöü"), SmsEncoding::Gsm7);
+        assert_eq!(
+            SmsEncoding::detect("Hello World 123 äöü"),
+            SmsEncoding::Gsm7
+        );
         assert_eq!(SmsEncoding::detect("{[€]}"), SmsEncoding::Gsm7);
         assert_eq!(SmsEncoding::detect("Привет"), SmsEncoding::Unicode);
         assert_eq!(SmsEncoding::detect("ok 😀"), SmsEncoding::Unicode);
@@ -531,7 +548,10 @@ mod tests {
             .with_ymd_and_hms(2026, 3, 5, 7, 8, 9)
             .unwrap();
         assert_eq!(format_sms_time(&t), "26;03;05;07;08;09;-5");
-        let t = FixedOffset::east_opt(0).unwrap().with_ymd_and_hms(2026, 3, 5, 7, 8, 9).unwrap();
+        let t = FixedOffset::east_opt(0)
+            .unwrap()
+            .with_ymd_and_hms(2026, 3, 5, 7, 8, 9)
+            .unwrap();
         assert_eq!(format_sms_time(&t), "26;03;05;07;08;09;0");
     }
 

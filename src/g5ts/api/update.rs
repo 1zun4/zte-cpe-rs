@@ -206,7 +206,10 @@ mod tests {
         let nodes = cfg.mesh_nodes();
         assert_eq!(nodes.len(), 2);
         assert_eq!(nodes[0].node_type, "master");
-        assert_eq!(nodes[0].status.as_deref(), Some("version_has_new_optional_software"));
+        assert_eq!(
+            nodes[0].status.as_deref(),
+            Some("version_has_new_optional_software")
+        );
         assert_eq!(nodes[1].new_version.as_deref(), Some("no_new_software"));
     }
 }

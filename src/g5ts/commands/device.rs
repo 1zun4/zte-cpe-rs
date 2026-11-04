@@ -14,7 +14,9 @@ pub struct RebootCommand {
 
 impl Default for RebootCommand {
     fn default() -> Self {
-        Self { module_name: RPC_MODULE_NAME }
+        Self {
+            module_name: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(RebootCommand => "zwrt_mc.device.manager", "device_reboot");
@@ -27,7 +29,9 @@ pub struct DevicePoweroffCommand {
 
 impl Default for DevicePoweroffCommand {
     fn default() -> Self {
-        Self { module_name: RPC_MODULE_NAME }
+        Self {
+            module_name: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(DevicePoweroffCommand => "zwrt_mc.device.manager", "device_poweroff");
@@ -43,7 +47,10 @@ pub struct DeviceResetCommand {
 
 impl Default for DeviceResetCommand {
     fn default() -> Self {
-        Self { module_name: RPC_MODULE_NAME, reset_flag: 0 }
+        Self {
+            module_name: RPC_MODULE_NAME,
+            reset_flag: 0,
+        }
     }
 }
 ubus_command!(DeviceResetCommand => "zwrt_mc.device.manager", "device_reset");
@@ -57,7 +64,9 @@ pub struct DeviceBackupProcCommand {
 
 impl Default for DeviceBackupProcCommand {
     fn default() -> Self {
-        Self { proc_type: RPC_MODULE_NAME }
+        Self {
+            proc_type: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(DeviceBackupProcCommand => "zwrt_mc.device.manager", "device_backup_proc");
@@ -71,7 +80,9 @@ pub struct DeviceRestoreProcCommand {
 
 impl Default for DeviceRestoreProcCommand {
     fn default() -> Self {
-        Self { proc_type: RPC_MODULE_NAME }
+        Self {
+            proc_type: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(DeviceRestoreProcCommand => "zwrt_mc.device.manager", "device_restore_proc");
@@ -106,20 +117,44 @@ mod tests {
 
     #[test]
     fn commands() {
-        check(RebootCommand::default(), "device_reboot", json!({"moduleName": "web"}));
-        check(DevicePoweroffCommand::default(), "device_poweroff", json!({"moduleName": "web"}));
-        check(DeviceResetCommand::default(), "device_reset", json!({"moduleName": "web", "resetFlag": 0}));
-        check(DeviceBackupProcCommand::default(), "device_backup_proc", json!({"procType": "web"}));
-        check(DeviceRestoreProcCommand::default(), "device_restore_proc", json!({"procType": "web"}));
         check(
-            DeviceManagerGetInfoCommand { device_info_list: vec!["hightemp_datalimit_status".into()] },
+            RebootCommand::default(),
+            "device_reboot",
+            json!({"moduleName": "web"}),
+        );
+        check(
+            DevicePoweroffCommand::default(),
+            "device_poweroff",
+            json!({"moduleName": "web"}),
+        );
+        check(
+            DeviceResetCommand::default(),
+            "device_reset",
+            json!({"moduleName": "web", "resetFlag": 0}),
+        );
+        check(
+            DeviceBackupProcCommand::default(),
+            "device_backup_proc",
+            json!({"procType": "web"}),
+        );
+        check(
+            DeviceRestoreProcCommand::default(),
+            "device_restore_proc",
+            json!({"procType": "web"}),
+        );
+        check(
+            DeviceManagerGetInfoCommand {
+                device_info_list: vec!["hightemp_datalimit_status".into()],
+            },
             "get_device_info",
             json!({"deviceInfoList": ["hightemp_datalimit_status"]}),
         );
         let mut list = Map::new();
         list.insert("quicken_power_on".into(), json!("1"));
         check(
-            DeviceManagerSetInfoCommand { device_info_list: list },
+            DeviceManagerSetInfoCommand {
+                device_info_list: list,
+            },
             "set_device_info",
             json!({"deviceInfoList": {"quicken_power_on": "1"}}),
         );

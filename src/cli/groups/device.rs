@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
+use crate::cli::client::Client;
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Subcommand, ValueEnum};
-use crate::cli::client::Client;
 
 use crate::cli::args::SwitchState;
 use crate::cli::output::{ok, print_json};
@@ -94,7 +94,9 @@ pub enum Cmd {
 }
 
 fn parse_time(s: &str) -> Result<(i64, i64)> {
-    let (h, m) = s.split_once(':').ok_or_else(|| anyhow!("time must be HH:MM"))?;
+    let (h, m) = s
+        .split_once(':')
+        .ok_or_else(|| anyhow!("time must be HH:MM"))?;
     let (h, m): (i64, i64) = (h.parse()?, m.parse()?);
     if !(0..24).contains(&h) || !(0..60).contains(&m) {
         bail!("time must be HH:MM");
@@ -135,7 +137,14 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             ok()
         }
         Cmd::RebootSchedule { pretty } => print_json(&client.reboot_schedule().await?, pretty),
-        Cmd::SetRebootSchedule { state, mode, weekday, days, time, window } => {
+        Cmd::SetRebootSchedule {
+            state,
+            mode,
+            weekday,
+            days,
+            time,
+            window,
+        } => {
             let mut s = client.reboot_schedule().await?;
             if let Some(state) = state {
                 s.reboot_schedule_enable = Some(state.is_on());
@@ -182,7 +191,9 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
         }
         Cmd::Restore { file, yes } => {
             if !yes {
-                bail!("this replaces the router configuration and reboots it; pass --yes to confirm");
+                bail!(
+                    "this replaces the router configuration and reboots it; pass --yes to confirm"
+                );
             }
             let data = std::fs::read(&file)
                 .with_context(|| format!("Failed to read {}", file.display()))?;

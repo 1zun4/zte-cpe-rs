@@ -1,6 +1,6 @@
+use crate::cli::client::Client;
 use anyhow::{Result, bail};
 use clap::{Subcommand, ValueEnum};
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::ddns::DdnsSettings;
 
 use crate::cli::args::SwitchState;
@@ -44,7 +44,15 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
     let client = client.g5ts()?;
     match cmd {
         Cmd::Show { pretty } => print_json(&client.ddns_info().await?, pretty),
-        Cmd::Set { state, mode, provider, account, password, domain, hash } => {
+        Cmd::Set {
+            state,
+            mode,
+            provider,
+            account,
+            password,
+            domain,
+            hash,
+        } => {
             let cur = client.ddns_info().await?;
             let settings = DdnsSettings {
                 enabled: state.map(SwitchState::is_on).unwrap_or(cur.enabled),
@@ -64,7 +72,10 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
                     bail!("--provider is required");
                 }
                 if !cur.providers.is_empty() && !cur.providers.contains(&settings.service) {
-                    bail!("unknown provider, expected one of {}", cur.providers.join(", "));
+                    bail!(
+                        "unknown provider, expected one of {}",
+                        cur.providers.join(", ")
+                    );
                 }
                 if settings.domain.is_empty() {
                     bail!("--domain is required");

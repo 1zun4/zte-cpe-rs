@@ -1,6 +1,6 @@
+use crate::cli::client::Client;
 use anyhow::Result;
 use clap::Subcommand;
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::qos::QosSettings;
 
 use crate::cli::args::SwitchState;
@@ -37,7 +37,14 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
     let client = client.g5ts()?;
     match cmd {
         Cmd::Show { pretty } => print_json(&client.qos_settings().await?, pretty),
-        Cmd::Set { upload_rate, upload_unit, download_rate, download_unit, smart, smart_type } => {
+        Cmd::Set {
+            upload_rate,
+            upload_unit,
+            download_rate,
+            download_unit,
+            smart,
+            smart_type,
+        } => {
             let cur = client.qos_settings().await?;
             let settings = QosSettings {
                 upload_total_limit_rate: upload_rate.or(cur.upload_total_limit_rate),

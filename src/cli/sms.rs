@@ -102,7 +102,14 @@ pub enum SmsCommand {
 
 pub async fn run(client: &(dyn RouterClient + Send + Sync), command: SmsCommand) -> Result<()> {
     match command {
-        SmsCommand::List { folder, storage, limit, mark_read, json, pretty } => {
+        SmsCommand::List {
+            folder,
+            storage,
+            limit,
+            mark_read,
+            json,
+            pretty,
+        } => {
             let tag = match folder {
                 None | Some(FolderArg::Inbox) => None,
                 Some(FolderArg::Unread) => Some(SmsTag::Unread),
@@ -141,7 +148,11 @@ pub async fn run(client: &(dyn RouterClient + Send + Sync), command: SmsCommand)
                         SmsTag::SendFailed => "FAILED",
                         SmsTag::Draft => "draft",
                     };
-                    let dir = if matches!(m.tag, SmsTag::Read | SmsTag::Unread) { "from" } else { "to" };
+                    let dir = if matches!(m.tag, SmsTag::Read | SmsTag::Unread) {
+                        "from"
+                    } else {
+                        "to"
+                    };
                     println!("#{} [{state}] {time} {dir} {}", m.id, m.number);
                     println!("{}\n", m.content);
                 }
@@ -170,7 +181,11 @@ pub async fn run(client: &(dyn RouterClient + Send + Sync), command: SmsCommand)
             ok()
         }
         SmsCommand::Capacity { pretty } => print_json(&client.get_sms_capacity().await?, pretty),
-        SmsCommand::Settings { center, validity, report } => {
+        SmsCommand::Settings {
+            center,
+            validity,
+            report,
+        } => {
             let current = client.get_sms_settings().await?;
             if center.is_none() && validity.is_none() && report.is_none() {
                 return print_json(&current, true);
@@ -181,7 +196,9 @@ pub async fn run(client: &(dyn RouterClient + Send + Sync), command: SmsCommand)
             let settings = SmsSettings {
                 center_number: center.unwrap_or(current.center_number),
                 validity: validity.map(Into::into).unwrap_or(current.validity),
-                delivery_report: report.map(SwitchState::is_on).unwrap_or(current.delivery_report),
+                delivery_report: report
+                    .map(SwitchState::is_on)
+                    .unwrap_or(current.delivery_report),
             };
             client.set_sms_settings(&settings).await?;
             ok()

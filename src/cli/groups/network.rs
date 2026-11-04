@@ -181,7 +181,8 @@ fn parse_bands(list: &str, all: &[u16]) -> Result<Vec<u16>> {
         .split(',')
         .map(|b| {
             let b = b.trim().trim_start_matches(['b', 'B', 'n', 'N']);
-            b.parse::<u16>().map_err(|_| anyhow::anyhow!("invalid band {b:?}"))
+            b.parse::<u16>()
+                .map_err(|_| anyhow::anyhow!("invalid band {b:?}"))
         })
         .collect::<Result<Vec<_>>>()?;
     if let Some(b) = bands.iter().find(|b| !all.contains(b)) {
@@ -209,15 +210,21 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
         }
         Cmd::Bands { pretty } => print_json(&client.band_locks().await?, pretty),
         Cmd::LockLte { bands } => {
-            client.set_lte_bands(&parse_bands(&bands, LTE_BANDS)?).await?;
+            client
+                .set_lte_bands(&parse_bands(&bands, LTE_BANDS)?)
+                .await?;
             ok()
         }
         Cmd::LockNrSa { bands } => {
-            client.set_nr_sa_bands(&parse_bands(&bands, NR_BANDS)?).await?;
+            client
+                .set_nr_sa_bands(&parse_bands(&bands, NR_BANDS)?)
+                .await?;
             ok()
         }
         Cmd::LockNrNsa { bands } => {
-            client.set_nr_nsa_bands(&parse_bands(&bands, NR_BANDS)?).await?;
+            client
+                .set_nr_nsa_bands(&parse_bands(&bands, NR_BANDS)?)
+                .await?;
             ok()
         }
         Cmd::LockNrCell { pci, arfcn, band } => {
@@ -251,7 +258,9 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             println!("{quality}");
             if let Some(location) = save {
                 let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as i64;
-                client.add_signal_quality_record(&location, quality, now).await?;
+                client
+                    .add_signal_quality_record(&location, quality, now)
+                    .await?;
             }
             Ok(())
         }
@@ -259,7 +268,9 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             client.signal_detect_cancel().await?;
             ok()
         }
-        Cmd::DetectProgress { pretty } => print_json(&client.signal_detect_progress().await?, pretty),
+        Cmd::DetectProgress { pretty } => {
+            print_json(&client.signal_detect_progress().await?, pretty)
+        }
         Cmd::Records { pretty } => print_json(&client.signal_quality_records().await?, pretty),
         Cmd::RenameRecord { id, location } => {
             client.rename_signal_quality_record(&id, &location).await?;
@@ -278,7 +289,10 @@ mod tests {
 
     #[test]
     fn bands() {
-        assert_eq!(parse_bands("1, b3,20", &[1, 3, 20]).unwrap(), vec![1, 3, 20]);
+        assert_eq!(
+            parse_bands("1, b3,20", &[1, 3, 20]).unwrap(),
+            vec![1, 3, 20]
+        );
         assert_eq!(parse_bands("all", &[1, 3]).unwrap(), vec![1, 3]);
         assert!(parse_bands("2", &[1, 3]).is_err());
         assert!(parse_bands("x", &[1, 3]).is_err());

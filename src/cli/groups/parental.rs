@@ -1,6 +1,6 @@
+use crate::cli::client::Client;
 use anyhow::{Result, anyhow, bail};
 use clap::Subcommand;
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::parental::PctrlSchedule;
 
 use crate::cli::args::SwitchState;
@@ -58,16 +58,34 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
     match cmd {
         Cmd::Devices { pretty } => print_json(&client.parental_macs().await?, pretty),
         Cmd::Rules { mac, pretty } => print_json(&client.parental_rules(&mac).await?, pretty),
-        Cmd::Add { mac, days, start, stop, state } => {
+        Cmd::Add {
+            mac,
+            days,
+            start,
+            stop,
+            state,
+        } => {
             client
                 .parental_add_rule(
                     &mac,
-                    &PctrlSchedule { weekdays: days, start, stop, enabled: state.is_on() },
+                    &PctrlSchedule {
+                        weekdays: days,
+                        start,
+                        stop,
+                        enabled: state.is_on(),
+                    },
                 )
                 .await?;
             ok()
         }
-        Cmd::Modify { mac, section, days, start, stop, state } => {
+        Cmd::Modify {
+            mac,
+            section,
+            days,
+            start,
+            stop,
+            state,
+        } => {
             if days.is_none() && start.is_none() && stop.is_none() && state.is_none() {
                 bail!("nothing to change");
             }
@@ -87,9 +105,13 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
                 }),
                 start: start.or(cur.start_time).unwrap_or_default(),
                 stop: stop.or(cur.stop_time).unwrap_or_default(),
-                enabled: state.map(SwitchState::is_on).unwrap_or(cur.enabled.unwrap_or(true)),
+                enabled: state
+                    .map(SwitchState::is_on)
+                    .unwrap_or(cur.enabled.unwrap_or(true)),
             };
-            client.parental_modify_rule(&mac, &section, &schedule).await?;
+            client
+                .parental_modify_rule(&mac, &section, &schedule)
+                .await?;
             ok()
         }
         Cmd::Delete { section } => {

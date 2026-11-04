@@ -44,7 +44,9 @@ pub fn opt_string<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::
 
 /// `Option<i64>` from a number or numeric string. Empty or non-numeric strings become `None`.
 pub fn opt_i64<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
-    Ok(Option::<Value>::deserialize(d)?.as_ref().and_then(value_to_i64))
+    Ok(Option::<Value>::deserialize(d)?
+        .as_ref()
+        .and_then(value_to_i64))
 }
 
 /// `Option<u64>` from a number or numeric string.
@@ -57,7 +59,9 @@ pub fn opt_u64<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error>
 
 /// `Option<bool>` from `"1"/"0"`, `1/0`, `true/false`, `"on"/"off"`.
 pub fn opt_bool<'de, D: Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
-    Ok(Option::<Value>::deserialize(d)?.as_ref().and_then(value_to_bool))
+    Ok(Option::<Value>::deserialize(d)?
+        .as_ref()
+        .and_then(value_to_bool))
 }
 
 /// `Vec<T>` that also accepts `null`, `""` or a missing field as empty.

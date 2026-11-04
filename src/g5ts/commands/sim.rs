@@ -61,21 +61,40 @@ mod tests {
     fn commands() {
         check(GetSimInfoCommand::default(), "get_sim_info", json!({}));
         check(
-            SimVerifyPinPukCommand { puk_num: String::new(), pin_num: "enc".into() },
+            SimVerifyPinPukCommand {
+                puk_num: String::new(),
+                pin_num: "enc".into(),
+            },
             "sim_verify_pin_puk",
             json!({"puk_num": "", "pin_num": "enc"}),
         );
         check(
-            SimChangePinCommand { pin_num: "a".into(), new_pin_num: "b".into() },
+            SimChangePinCommand {
+                pin_num: "a".into(),
+                new_pin_num: "b".into(),
+            },
             "sim_change_pin",
             json!({"pin_num": "a", "new_pin_num": "b"}),
         );
         check(
-            SimChangePinModeCommand { pin_num_m: "a".into(), pin_mode: 0 },
+            SimChangePinModeCommand {
+                pin_num_m: "a".into(),
+                pin_mode: 0,
+            },
             "sim_change_pin_mode",
             json!({"pin_num_m": "a", "pin_mode": 0}),
         );
-        check(GetSimlockAvailableTrialsCommand::default(), "get_simlock_available_trials", json!({}));
-        check(SetSimlockNckCommand { nck: "12345678".into() }, "set_simlock_nck", json!({"nck": "12345678"}));
+        check(
+            GetSimlockAvailableTrialsCommand::default(),
+            "get_simlock_available_trials",
+            json!({}),
+        );
+        check(
+            SetSimlockNckCommand {
+                nck: "12345678".into(),
+            },
+            "set_simlock_nck",
+            json!({"nck": "12345678"}),
+        );
     }
 }

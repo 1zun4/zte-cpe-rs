@@ -96,10 +96,26 @@ mod tests {
     #[test]
     fn commands() {
         check(GetApnModeCommand::default(), "get_apn_mode", json!({}));
-        check(SetApnModeCommand { apn_mode: 1 }, "set_apn_mode", json!({"apn_mode": 1}));
-        check(GetManuApnListCommand::default(), "getManuApnList", json!({}));
-        check(GetAutoApnListCommand::default(), "getAutoApnList", json!({}));
-        check(GetApnAtCidCommand::default(), "getApnAtCid", json!({"cid": 1}));
+        check(
+            SetApnModeCommand { apn_mode: 1 },
+            "set_apn_mode",
+            json!({"apn_mode": 1}),
+        );
+        check(
+            GetManuApnListCommand::default(),
+            "getManuApnList",
+            json!({}),
+        );
+        check(
+            GetAutoApnListCommand::default(),
+            "getAutoApnList",
+            json!({}),
+        );
+        check(
+            GetApnAtCidCommand::default(),
+            "getApnAtCid",
+            json!({"cid": 1}),
+        );
         check(
             EditManuApnCommand {
                 profilename: "Test".into(),
@@ -127,7 +143,19 @@ mod tests {
             json!({"profilename": "Test", "pdpType": 1, "wanapn": "internet", "pppAuthMode": 0,
                    "username": "", "password": "enc"}),
         );
-        check(DeleteManuApnCommand { profile_id: "manu2".into() }, "delete_manu_apn", json!({"profileId": "manu2"}));
-        check(EnableManuApnCommand { profile_id: "manu2".into() }, "enable_manu_apn_id", json!({"profileId": "manu2"}));
+        check(
+            DeleteManuApnCommand {
+                profile_id: "manu2".into(),
+            },
+            "delete_manu_apn",
+            json!({"profileId": "manu2"}),
+        );
+        check(
+            EnableManuApnCommand {
+                profile_id: "manu2".into(),
+            },
+            "enable_manu_apn_id",
+            json!({"profileId": "manu2"}),
+        );
     }
 }

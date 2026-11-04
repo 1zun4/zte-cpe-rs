@@ -218,9 +218,11 @@ impl G5tsClient {
         if entry.enabled == Some(true) && self.apn_manual_mode().await? {
             bail!("profile {profile_id:?} is in use");
         }
-        self.send(&DeleteManuApnCommand { profile_id: profile_id.to_string() })
-            .await
-            .context("Failed to delete APN profile")?;
+        self.send(&DeleteManuApnCommand {
+            profile_id: profile_id.to_string(),
+        })
+        .await
+        .context("Failed to delete APN profile")?;
         Ok(())
     }
 
@@ -236,9 +238,11 @@ impl G5tsClient {
                 self.send(&SetApnModeCommand { apn_mode: 1 })
                     .await
                     .context("Failed to set APN mode")?;
-                self.send(&EnableManuApnCommand { profile_id: id.clone() })
-                    .await
-                    .context("Failed to enable APN profile")?;
+                self.send(&EnableManuApnCommand {
+                    profile_id: id.clone(),
+                })
+                .await
+                .context("Failed to enable APN profile")?;
             }
         }
         Ok(())

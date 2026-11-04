@@ -170,9 +170,15 @@ impl G5tsClient {
             .call(&GetAcsinfoCommand::default())
             .await
             .context("Failed to get TR-069 settings")?;
-        for p in [&mut info.server_password, &mut info.connection_request_password] {
+        for p in [
+            &mut info.server_password,
+            &mut info.connection_request_password,
+        ] {
             if let Some(v) = p.as_deref() {
-                *p = Some(self.decrypt(v).context("Failed to decrypt TR-069 password")?);
+                *p = Some(
+                    self.decrypt(v)
+                        .context("Failed to decrypt TR-069 password")?,
+                );
             }
         }
         Ok(info)
@@ -189,7 +195,9 @@ impl G5tsClient {
             connection_request_password: self.encrypt(&s.connection_request_password)?,
             connection_request_port: s.connection_request_port,
             periodic_inform_enable: s.periodic_inform_enable,
-            periodic_inform_interval: s.periodic_inform_enable.then_some(s.periodic_inform_interval),
+            periodic_inform_interval: s
+                .periodic_inform_enable
+                .then_some(s.periodic_inform_interval),
         })
         .await
         .context("Failed to set TR-069 settings")?;
@@ -222,7 +230,10 @@ impl G5tsClient {
     pub async fn set_sleep_parameters(&self, schedule: Option<(&str, &str)>) -> Result<()> {
         let enabled = schedule.is_some();
         self.send(&SleepParameterSetCommand {
-            switch: SleepSwitchArgs { wakeup: enabled, sleep: enabled },
+            switch: SleepSwitchArgs {
+                wakeup: enabled,
+                sleep: enabled,
+            },
             time: schedule.map(|(wakeup, sleep)| SleepTimeArgs {
                 wakeup: wakeup.to_string(),
                 sleep: sleep.to_string(),
@@ -260,23 +271,30 @@ impl G5tsClient {
 
     /// Install an app package already uploaded to the router (the web UI uses `plugin.ipk`).
     pub async fn install_app(&self, file: &str) -> Result<()> {
-        self.send(&AppInstallCommand { file: file.to_string() })
-            .await
-            .context("Failed to install app")?;
+        self.send(&AppInstallCommand {
+            file: file.to_string(),
+        })
+        .await
+        .context("Failed to install app")?;
         Ok(())
     }
 
     pub async fn remove_app(&self, file: &str) -> Result<()> {
-        self.send(&AppRemoveCommand { file: file.to_string() })
-            .await
-            .context("Failed to remove app")?;
+        self.send(&AppRemoveCommand {
+            file: file.to_string(),
+        })
+        .await
+        .context("Failed to remove app")?;
         Ok(())
     }
 
     pub async fn set_sales_register(&self, enabled: bool) -> Result<()> {
-        self.send(&SalesregChangeCommand { module_name: RPC_MODULE_NAME, enable: enabled })
-            .await
-            .context("Failed to set sales registration")?;
+        self.send(&SalesregChangeCommand {
+            module_name: RPC_MODULE_NAME,
+            enable: enabled,
+        })
+        .await
+        .context("Failed to set sales registration")?;
         Ok(())
     }
 }

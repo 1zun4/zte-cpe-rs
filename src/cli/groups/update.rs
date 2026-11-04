@@ -1,8 +1,8 @@
 //! `g5ts update <action>`: firmware update checks, downloads and settings.
 
+use crate::cli::client::Client;
 use anyhow::{Context, Result, bail};
 use clap::Subcommand;
-use crate::cli::client::Client;
 
 use crate::cli::args::SwitchState;
 use crate::cli::output::{ok, print_json};
@@ -90,7 +90,11 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             client.clear_update_result().await?;
             ok()
         }
-        Cmd::Settings { auto, roaming, pretty } => {
+        Cmd::Settings {
+            auto,
+            roaming,
+            pretty,
+        } => {
             if auto.is_none() && roaming.is_none() {
                 return print_json(&client.update_config().await?, pretty);
             }
@@ -102,7 +106,9 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
                     .dm_update_mode
                     .context("current update mode unknown; pass --auto")?,
             };
-            client.set_update_mode(auto, roaming.map(SwitchState::is_on)).await?;
+            client
+                .set_update_mode(auto, roaming.map(SwitchState::is_on))
+                .await?;
             ok()
         }
     }

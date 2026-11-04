@@ -1,6 +1,6 @@
+use crate::cli::client::Client;
 use anyhow::{Result, bail};
 use clap::Subcommand;
-use crate::cli::client::Client;
 
 use crate::cli::args::SwitchState;
 use crate::cli::output::{ok, print_json};

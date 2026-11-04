@@ -1,8 +1,8 @@
 //! `g5ts voip <action>`: SIP account, servers, call features and voice mode.
 
+use crate::cli::client::Client;
 use anyhow::Result;
 use clap::Subcommand;
-use crate::cli::client::Client;
 
 use crate::cli::args::SwitchState;
 use crate::cli::output::{ok, print_json};
@@ -91,16 +91,28 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
     let client = client.g5ts()?;
     match cmd {
         Cmd::Status { pretty } => print_json(&client.voip_reg_status().await?, pretty),
-        Cmd::Account { display_name, user_name, auth_user, password, pretty } => {
+        Cmd::Account {
+            display_name,
+            user_name,
+            auth_user,
+            password,
+            pretty,
+        } => {
             let current = client.voip_sip_account().await?;
-            if display_name.is_none() && user_name.is_none() && auth_user.is_none() && password.is_none() {
+            if display_name.is_none()
+                && user_name.is_none()
+                && auth_user.is_none()
+                && password.is_none()
+            {
                 return print_json(&current, pretty);
             }
             client
                 .set_voip_sip_account(
                     &display_name.or(current.display_name).unwrap_or_default(),
                     &user_name.or(current.user_name).unwrap_or_default(),
-                    &auth_user.or(current.authorized_user_name).unwrap_or_default(),
+                    &auth_user
+                        .or(current.authorized_user_name)
+                        .unwrap_or_default(),
                     &password.or(current.authorized_password).unwrap_or_default(),
                 )
                 .await?;
@@ -199,7 +211,9 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
         Cmd::Mode { set, pretty } => match set {
             None => print_json(&client.voice_config().await?, pretty),
             Some(mode) => {
-                client.set_voice_work_type(&mode.to_ascii_uppercase()).await?;
+                client
+                    .set_voice_work_type(&mode.to_ascii_uppercase())
+                    .await?;
                 ok()
             }
         },

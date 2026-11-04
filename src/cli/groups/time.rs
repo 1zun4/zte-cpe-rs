@@ -1,7 +1,7 @@
+use crate::cli::client::Client;
 use anyhow::{Context, Result, bail};
 use chrono::NaiveDateTime;
 use clap::Subcommand;
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::time::AutoTimeSettings;
 
 use crate::cli::args::SwitchState;

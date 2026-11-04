@@ -36,7 +36,10 @@ async fn sms_read() {
     let msgs = c.sms_messages(Default::default()).await.unwrap();
     println!("{caps:?}");
     for m in &msgs {
-        println!("{} {:?} {} {:?}: {}", m.id, m.tag, m.number, m.timestamp, m.content);
+        println!(
+            "{} {:?} {} {:?}: {}",
+            m.id, m.tag, m.number, m.timestamp, m.content
+        );
     }
     assert_eq!(msgs.len() as u32, caps.device_used());
     println!("{:?}", c.sms_settings().await.unwrap());
@@ -49,13 +52,20 @@ macro_rules! check {
     ($c:ident, $m:ident) => {{
         let r = $c.$m().await;
         let line = match &r {
-            Ok(v) => format!("OK   {:<32} {}", stringify!($m), format!("{v:?}").chars().take(140).collect::<String>()),
+            Ok(v) => format!(
+                "OK   {:<32} {}",
+                stringify!($m),
+                format!("{v:?}").chars().take(140).collect::<String>()
+            ),
             Err(e) => format!("ERR  {:<32} {e:#}", stringify!($m)),
         };
         println!("{line}");
         // Objects missing from this firmware (VoIP, app management, ...) don't count.
         r.is_ok()
-            || r.as_ref().err().and_then(|e| e.downcast_ref::<UbusError>()).is_some_and(UbusError::is_not_found)
+            || r.as_ref()
+                .err()
+                .and_then(|e| e.downcast_ref::<UbusError>())
+                .is_some_and(UbusError::is_not_found)
     }};
 }
 

@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 
 use crate::g5ts::G5tsClient;
 use crate::g5ts::commands::{
-    GetSimInfoCommand, GetSimlockAvailableTrialsCommand, SetSimlockNckCommand,
-    SimChangePinCommand, SimChangePinModeCommand, SimVerifyPinPukCommand,
+    GetSimInfoCommand, GetSimlockAvailableTrialsCommand, SetSimlockNckCommand, SimChangePinCommand,
+    SimChangePinModeCommand, SimVerifyPinPukCommand,
 };
 use crate::g5ts::serde_util::{opt_bool, opt_i64, opt_string};
 use crate::g5ts::sms::decode_sms_text;
@@ -98,7 +98,11 @@ pub struct SimlockTrials {
 impl SimlockTrials {
     /// Remaining unlock attempts, 0 when unknown (as in the web UI).
     pub fn remaining(&self) -> i64 {
-        if self.ret == Some(0) { self.available_trials.unwrap_or(0) } else { 0 }
+        if self.ret == Some(0) {
+            self.available_trials.unwrap_or(0)
+        } else {
+            0
+        }
     }
 }
 
@@ -163,9 +167,12 @@ impl G5tsClient {
 
     pub async fn enter_sim_pin(&self, pin: &str) -> Result<()> {
         check_code("PIN", pin)?;
-        self.send(&SimVerifyPinPukCommand { puk_num: String::new(), pin_num: self.encrypt(pin)? })
-            .await
-            .context("Failed to verify PIN")?;
+        self.send(&SimVerifyPinPukCommand {
+            puk_num: String::new(),
+            pin_num: self.encrypt(pin)?,
+        })
+        .await
+        .context("Failed to verify PIN")?;
         Ok(())
     }
 
@@ -214,7 +221,9 @@ impl G5tsClient {
     pub async fn unlock_simlock(&self, nck: &str) -> Result<()> {
         check_code("unlock code", nck)?;
         let r: NckResult = self
-            .call(&SetSimlockNckCommand { nck: nck.to_string() })
+            .call(&SetSimlockNckCommand {
+                nck: nck.to_string(),
+            })
             .await
             .context("Failed to send unlock code")?;
         if r.ret != Some(0) {
@@ -263,9 +272,11 @@ mod tests {
 
     #[test]
     fn trials_sample() {
-        let t: SimlockTrials = serde_json::from_value(json!({"ret": -1, "available_trials": ""})).unwrap();
+        let t: SimlockTrials =
+            serde_json::from_value(json!({"ret": -1, "available_trials": ""})).unwrap();
         assert_eq!(t.remaining(), 0);
-        let t: SimlockTrials = serde_json::from_value(json!({"ret": 0, "available_trials": "5"})).unwrap();
+        let t: SimlockTrials =
+            serde_json::from_value(json!({"ret": 0, "available_trials": "5"})).unwrap();
         assert_eq!(t.remaining(), 5);
     }
 

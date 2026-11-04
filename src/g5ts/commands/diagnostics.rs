@@ -115,7 +115,10 @@ mod tests {
     #[test]
     fn ping_and_traceroute() {
         check(
-            RouterSetPingDiagnoseCommand { ping_target: "example.com".into(), ping_action: "check".into() },
+            RouterSetPingDiagnoseCommand {
+                ping_target: "example.com".into(),
+                ping_action: "check".into(),
+            },
             "router_set_ping_diagnose",
             json!({"ping_target": "example.com", "ping_action": "check"}),
         );
@@ -132,22 +135,33 @@ mod tests {
     #[test]
     fn logs() {
         check(
-            RouterGetSyslogCommand { keylog_type: Some("all".into()), ..Default::default() },
+            RouterGetSyslogCommand {
+                keylog_type: Some("all".into()),
+                ..Default::default()
+            },
             "router_get_syslog",
             json!({"keylog_type": "all"}),
         );
         check(
-            RouterGetSyslogCommand { tar_keylog: Some("tar".into()), ..Default::default() },
+            RouterGetSyslogCommand {
+                tar_keylog: Some("tar".into()),
+                ..Default::default()
+            },
             "router_get_syslog",
             json!({"tar_keylog": "tar"}),
         );
         check(
-            RouterGetSyslogCommand { clear_filter_keylog: Some("clear".into()), ..Default::default() },
+            RouterGetSyslogCommand {
+                clear_filter_keylog: Some("clear".into()),
+                ..Default::default()
+            },
             "router_get_syslog",
             json!({"clear_filter_keylog": "clear"}),
         );
         check(
-            RouterSetSyslogCommand { syslog_level: "4".into() },
+            RouterSetSyslogCommand {
+                syslog_level: "4".into(),
+            },
             "router_set_syslog",
             json!({"syslog_level": "4"}),
         );
@@ -160,7 +174,11 @@ mod tests {
 
     #[test]
     fn watchdog_and_capture() {
-        check(RouterSetWatchdogCommand::default(), "router_set_watchdog", json!({"enable": 0}));
+        check(
+            RouterSetWatchdogCommand::default(),
+            "router_set_watchdog",
+            json!({"enable": 0}),
+        );
         check(
             RouterSetWatchdogCommand {
                 enable: true,
@@ -177,17 +195,26 @@ mod tests {
             json!({"action": 1}),
         );
         check(
-            RouterWebuiCatchTcpdumpCommand { action: 1, ifname: Some("lan".into()), size: Some(128) },
+            RouterWebuiCatchTcpdumpCommand {
+                action: 1,
+                ifname: Some("lan".into()),
+                size: Some(128),
+            },
             "router_webui_catch_tcpdump",
             json!({"action": 1, "ifname": "lan", "size": 128}),
         );
         check(
-            RouterWebuiCatchTcpdumpCommand { action: 0, ..Default::default() },
+            RouterWebuiCatchTcpdumpCommand {
+                action: 0,
+                ..Default::default()
+            },
             "router_webui_catch_tcpdump",
             json!({"action": 0}),
         );
         check(
-            RouterWebuiCatchlogCheckKeyCommand { keyvalue: "KEY".into() },
+            RouterWebuiCatchlogCheckKeyCommand {
+                keyvalue: "KEY".into(),
+            },
             "router_webui_catchlog_check_key",
             json!({"keyvalue": "KEY"}),
         );

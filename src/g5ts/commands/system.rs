@@ -15,7 +15,9 @@ pub struct GetAcsinfoCommand {
 
 impl Default for GetAcsinfoCommand {
     fn default() -> Self {
-        Self { module_name: RPC_MODULE_NAME }
+        Self {
+            module_name: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(GetAcsinfoCommand => "zwrt_tr069.api", "get_acsinfo");
@@ -43,7 +45,10 @@ pub struct AcsinfoChangeCommand {
     #[serde(rename = "PeriodicInformEnable", serialize_with = "bool_int01")]
     pub periodic_inform_enable: bool,
     /// Seconds. Only sent when periodic inform is on.
-    #[serde(rename = "PeriodicInformInterval", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "PeriodicInformInterval",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub periodic_inform_interval: Option<u64>,
 }
 ubus_command!(AcsinfoChangeCommand => "zwrt_tr069.api", "acsinfo_change");
@@ -92,7 +97,10 @@ pub struct ThermalSetPolicyCommand {
 
 impl ThermalSetPolicyCommand {
     pub fn new(enabled: bool) -> Self {
-        Self { name: 19, action: enabled }
+        Self {
+            name: 19,
+            action: enabled,
+        }
     }
 }
 ubus_command!(ThermalSetPolicyCommand => "zwrt_bsp.thermal", "set_policy");
@@ -105,7 +113,9 @@ pub struct AppInstallCommand {
 
 impl Default for AppInstallCommand {
     fn default() -> Self {
-        Self { file: "plugin.ipk".to_string() }
+        Self {
+            file: "plugin.ipk".to_string(),
+        }
     }
 }
 ubus_command!(AppInstallCommand => "zwrt_appmanage", "install");
@@ -151,7 +161,12 @@ mod tests {
 
     #[test]
     fn tr069_commands() {
-        check(&GetAcsinfoCommand::default(), "zwrt_tr069.api", "get_acsinfo", json!({"moduleName": "web"}));
+        check(
+            &GetAcsinfoCommand::default(),
+            "zwrt_tr069.api",
+            "get_acsinfo",
+            json!({"moduleName": "web"}),
+        );
         check(
             &AcsinfoChangeCommand {
                 module_name: RPC_MODULE_NAME,
@@ -177,18 +192,35 @@ mod tests {
 
     #[test]
     fn sleep_commands() {
-        check(&SleepParameterGetCommand::default(), "zwrt_sleep.parameter", "get", json!({}));
+        check(
+            &SleepParameterGetCommand::default(),
+            "zwrt_sleep.parameter",
+            "get",
+            json!({}),
+        );
         check(
             &SleepParameterSetCommand {
-                switch: SleepSwitchArgs { wakeup: true, sleep: true },
-                time: Some(SleepTimeArgs { wakeup: "06:00".into(), sleep: "22:30".into() }),
+                switch: SleepSwitchArgs {
+                    wakeup: true,
+                    sleep: true,
+                },
+                time: Some(SleepTimeArgs {
+                    wakeup: "06:00".into(),
+                    sleep: "22:30".into(),
+                }),
             },
             "zwrt_sleep.parameter",
             "set",
             json!({"switch": {"wakeup": "1", "sleep": "1"}, "time": {"wakeup": "06:00", "sleep": "22:30"}}),
         );
         check(
-            &SleepParameterSetCommand { switch: SleepSwitchArgs { wakeup: false, sleep: false }, time: None },
+            &SleepParameterSetCommand {
+                switch: SleepSwitchArgs {
+                    wakeup: false,
+                    sleep: false,
+                },
+                time: None,
+            },
             "zwrt_sleep.parameter",
             "set",
             json!({"switch": {"wakeup": "0", "sleep": "0"}}),
@@ -197,17 +229,52 @@ mod tests {
 
     #[test]
     fn misc_commands() {
-        check(&ThermalGetPolicyCommand::default(), "zwrt_bsp.thermal", "get_policy", json!({}));
-        check(&ThermalSetPolicyCommand::new(false), "zwrt_bsp.thermal", "set_policy", json!({"name": 19, "action": 0}));
-        check(&AppInstallCommand::default(), "zwrt_appmanage", "install", json!({"file": "plugin.ipk"}));
-        check(&AppListInstalledCommand::default(), "zwrt_appmanage", "list_installed", json!({}));
-        check(&AppRemoveCommand { file: "x.ipk".into() }, "zwrt_appmanage", "remove", json!({"file": "x.ipk"}));
         check(
-            &SalesregChangeCommand { module_name: RPC_MODULE_NAME, enable: true },
+            &ThermalGetPolicyCommand::default(),
+            "zwrt_bsp.thermal",
+            "get_policy",
+            json!({}),
+        );
+        check(
+            &ThermalSetPolicyCommand::new(false),
+            "zwrt_bsp.thermal",
+            "set_policy",
+            json!({"name": 19, "action": 0}),
+        );
+        check(
+            &AppInstallCommand::default(),
+            "zwrt_appmanage",
+            "install",
+            json!({"file": "plugin.ipk"}),
+        );
+        check(
+            &AppListInstalledCommand::default(),
+            "zwrt_appmanage",
+            "list_installed",
+            json!({}),
+        );
+        check(
+            &AppRemoveCommand {
+                file: "x.ipk".into(),
+            },
+            "zwrt_appmanage",
+            "remove",
+            json!({"file": "x.ipk"}),
+        );
+        check(
+            &SalesregChangeCommand {
+                module_name: RPC_MODULE_NAME,
+                enable: true,
+            },
             "zwrt_salesreg.api",
             "salesreg_change",
             json!({"moduleName": "web", "enable": 1}),
         );
-        check(&UserImprovCommand { enable: false }, "zwrt_tr098db.api", "user_improv", json!({"enable": 0}));
+        check(
+            &UserImprovCommand { enable: false },
+            "zwrt_tr098db.api",
+            "user_improv",
+            json!({"enable": 0}),
+        );
     }
 }

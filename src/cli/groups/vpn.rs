@@ -1,6 +1,6 @@
+use crate::cli::client::Client;
 use anyhow::{Result, anyhow, bail};
 use clap::{Args, Subcommand, ValueEnum};
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::vpn::{IpsecAdvanced, VpnClientSettings, VpnType};
 
 use crate::cli::args::SwitchState;

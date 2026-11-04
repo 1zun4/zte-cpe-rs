@@ -80,7 +80,10 @@ impl RebootSchedule {
     pub fn to_device_info_list(&self) -> Map<String, Value> {
         let mut m = Map::new();
         if let Some(e) = self.reboot_schedule_enable {
-            m.insert("reboot_schedule_enable".into(), json!(if e { "1" } else { "0" }));
+            m.insert(
+                "reboot_schedule_enable".into(),
+                json!(if e { "1" } else { "0" }),
+            );
         }
         for (key, value) in [
             ("reboot_schedule_mode", self.reboot_schedule_mode),
@@ -154,7 +157,9 @@ impl G5tsClient {
     }
 
     pub async fn reboot_device(&self) -> Result<()> {
-        self.send(&RebootCommand::default()).await.context("Failed to reboot")?;
+        self.send(&RebootCommand::default())
+            .await
+            .context("Failed to reboot")?;
         Ok(())
     }
 
@@ -175,9 +180,11 @@ impl G5tsClient {
     }
 
     pub async fn set_device_manager_info(&self, values: Map<String, Value>) -> Result<()> {
-        self.send(&DeviceManagerSetInfoCommand { device_info_list: values })
-            .await
-            .context("Failed to set device info")?;
+        self.send(&DeviceManagerSetInfoCommand {
+            device_info_list: values,
+        })
+        .await
+        .context("Failed to set device info")?;
         Ok(())
     }
 
@@ -197,7 +204,10 @@ impl G5tsClient {
 
     pub async fn set_fast_boot(&self, enabled: bool) -> Result<()> {
         let mut m = Map::new();
-        m.insert("quicken_power_on".into(), json!(if enabled { "1" } else { "0" }));
+        m.insert(
+            "quicken_power_on".into(),
+            json!(if enabled { "1" } else { "0" }),
+        );
         self.set_device_manager_info(m).await
     }
 
@@ -210,7 +220,8 @@ impl G5tsClient {
     /// Write the reboot schedule. The web UI requires a synchronized clock to enable it.
     pub async fn set_reboot_schedule(&self, schedule: &RebootSchedule) -> Result<()> {
         schedule.validate()?;
-        self.set_device_manager_info(schedule.to_device_info_list()).await
+        self.set_device_manager_info(schedule.to_device_info_list())
+            .await
     }
 
     pub async fn prepare_config_backup(&self) -> Result<()> {
@@ -253,7 +264,10 @@ impl G5tsClient {
 
         let text = self
             .http(reqwest::Method::POST, UPLOAD_PATH)
-            .header(CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}"))
+            .header(
+                CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
             .body(body)
             .send()
             .await
@@ -291,7 +305,10 @@ mod tests {
         assert_eq!(list["reboot_schedule_enable"], json!("1"));
         assert_eq!(list["reboot_timeframe_hours2"], json!("2"));
 
-        let bad = RebootSchedule { reboot_dow: Some(7), ..s };
+        let bad = RebootSchedule {
+            reboot_dow: Some(7),
+            ..s
+        };
         assert!(bad.validate().is_err());
     }
 
@@ -307,9 +324,11 @@ mod tests {
 
     #[test]
     fn high_temp_sample() {
-        let h: HighTempStatus = serde_json::from_value(json!({"hightemp_datalimit_status": "0"})).unwrap();
+        let h: HighTempStatus =
+            serde_json::from_value(json!({"hightemp_datalimit_status": "0"})).unwrap();
         assert_eq!(h.level(), 0);
-        let h: HighTempStatus = serde_json::from_value(json!({"hightemp_datalimit_status": "1"})).unwrap();
+        let h: HighTempStatus =
+            serde_json::from_value(json!({"hightemp_datalimit_status": "1"})).unwrap();
         assert_eq!(h.level(), 2);
     }
 

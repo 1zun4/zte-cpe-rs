@@ -9,13 +9,13 @@ pub mod commands;
 
 use std::collections::HashSet;
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use log::debug;
 use reqwest::header::{CONTENT_TYPE, REFERER};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::bands::{select_lte_band, LteBand};
+use crate::bands::{LteBand, select_lte_band};
 use crate::{BearerPreference, ConnectionMode, RouterClient, normalize_router_url};
 
 use self::commands::{
@@ -230,11 +230,7 @@ impl RouterClient for Mf289fClient {
         }
     }
 
-    async fn set_connection_mode(
-        &self,
-        connection_mode: ConnectionMode,
-        roam: bool,
-    ) -> Result<()> {
+    async fn set_connection_mode(&self, connection_mode: ConnectionMode, roam: bool) -> Result<()> {
         let command = ConnectionModeCommand {
             connection_mode,
             roam_setting_option: roam,
@@ -252,9 +248,7 @@ impl RouterClient for Mf289fClient {
     ) -> Result<()> {
         if matches!(
             bearer_preference,
-            BearerPreference::LteAndNr5g
-                | BearerPreference::Nr5gNsa
-                | BearerPreference::OnlyNr5g
+            BearerPreference::LteAndNr5g | BearerPreference::Nr5gNsa | BearerPreference::OnlyNr5g
         ) {
             bail!("5G bearer preferences are not supported on MF289F");
         }

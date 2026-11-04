@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::cli::client::Client;
 use anyhow::{Context, Result, bail};
 use clap::{Subcommand, ValueEnum};
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::diagnostics::{KeyLogType, TcpdumpInterface, WatchdogSettings};
 
 use crate::cli::args::SwitchState;
@@ -197,7 +197,8 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
         Cmd::DownloadKeyLogs { output } => {
             let (name, data) = client.diag_download_key_logs().await?;
             let path = output.unwrap_or_else(|| PathBuf::from(&name));
-            std::fs::write(&path, data).with_context(|| format!("Failed to write {}", path.display()))?;
+            std::fs::write(&path, data)
+                .with_context(|| format!("Failed to write {}", path.display()))?;
             println!("{}", path.display());
             Ok(())
         }
@@ -206,21 +207,30 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             ok()
         }
         Cmd::Watchdog { pretty } => print_json(&client.diag_watchdog().await?, pretty),
-        Cmd::SetWatchdog { state, url, ping_times, time_gap } => {
+        Cmd::SetWatchdog {
+            state,
+            url,
+            ping_times,
+            time_gap,
+        } => {
             if state.is_none() && url.is_none() && ping_times.is_none() && time_gap.is_none() {
                 bail!("nothing to change");
             }
             let cur = client.diag_watchdog().await?;
             let num = |v: Option<u32>, c: Option<i64>| {
-                v.or_else(|| c.and_then(|c| u32::try_from(c).ok())).unwrap_or(0)
+                v.or_else(|| c.and_then(|c| u32::try_from(c).ok()))
+                    .unwrap_or(0)
             };
             let settings = WatchdogSettings {
-                enabled: state.map(SwitchState::is_on).unwrap_or(cur.enable.unwrap_or(false)),
+                enabled: state
+                    .map(SwitchState::is_on)
+                    .unwrap_or(cur.enable.unwrap_or(false)),
                 url: url.or(cur.url).unwrap_or_default(),
                 ping_times: num(ping_times, cur.ping_times),
                 time_gap: num(time_gap, cur.time_gap),
             };
-            if settings.enabled && (settings.url.is_empty() || settings.ping_times == 0 || settings.time_gap == 0)
+            if settings.enabled
+                && (settings.url.is_empty() || settings.ping_times == 0 || settings.time_gap == 0)
             {
                 bail!("--url, --ping-times and --time-gap are required when enabling");
             }

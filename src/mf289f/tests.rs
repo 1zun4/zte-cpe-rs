@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use crate::{bands::{ALL_LTE_BANDS, LteBand, select_lte_band}, mf289f::Mf289fClient};
+use crate::{
+    bands::{ALL_LTE_BANDS, LteBand, select_lte_band},
+    mf289f::Mf289fClient,
+};
 
 #[tokio::test]
 async fn test_mf289f_login_hash() {
@@ -8,7 +11,7 @@ async fn test_mf289f_login_hash() {
     let ld = "91CF42608863DB6DC767F5B8E3D6E2F8656016D53B6AAF68E833373587C73BD2";
 
     let hash_password = sha256::digest(password.as_bytes()).to_uppercase();
-    let zte_pass = sha256::digest(&(hash_password + &ld)).to_uppercase();
+    let zte_pass = sha256::digest(&(hash_password + ld)).to_uppercase();
 
     let expected_zte_pass = "77675C36BEE89745EA52CCEFE3D862F9D1CDDF8DE304E2FD1776E2A4FDFE1A9D";
     assert_eq!(zte_pass, expected_zte_pass);
@@ -24,7 +27,7 @@ async fn test_mf289f_ad_hash() {
 
     let a = md5::compute(format!("{}{}", wa_inner_version, cr_version));
     let a = format!("{:x}", a);
-    let result = md5::compute(&(a + &rd));
+    let result = md5::compute(&(a + rd));
     let result = format!("{:x}", result);
     assert_eq!(result, expected_ad);
 }

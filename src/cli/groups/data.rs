@@ -93,13 +93,22 @@ pub enum Cmd {
 
 pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
     if matches!(client, Client::Mf289f(_)) {
-        let Cmd::SetIface { connect, auto_connect, roaming } = cmd else {
+        let Cmd::SetIface {
+            connect,
+            auto_connect,
+            roaming,
+        } = cmd
+        else {
             bail!("not supported on mf289f");
         };
         let router = client.router();
         match (auto_connect, roaming) {
             (Some(auto), Some(roam)) => {
-                let mode = if auto.is_on() { ConnectionMode::Auto } else { ConnectionMode::Manual };
+                let mode = if auto.is_on() {
+                    ConnectionMode::Auto
+                } else {
+                    ConnectionMode::Manual
+                };
                 router.set_connection_mode(mode, roam.is_on()).await?;
             }
             (None, None) => {}
@@ -118,7 +127,11 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             print_json(&client.traffic_stats_of_type(stats_type).await?, pretty)
         }
         Cmd::Iface { pretty } => print_json(&client.wwan_iface().await?, pretty),
-        Cmd::SetIface { connect, auto_connect, roaming } => {
+        Cmd::SetIface {
+            connect,
+            auto_connect,
+            roaming,
+        } => {
             if connect.is_none() && auto_connect.is_none() && roaming.is_none() {
                 bail!("nothing to change");
             }
@@ -137,7 +150,12 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             ok()
         }
         Cmd::Limit { pretty } => print_json(&client.traffic_limit_raw().await?, pretty),
-        Cmd::SetLimit { state, limit_type, value, alert } => {
+        Cmd::SetLimit {
+            state,
+            limit_type,
+            value,
+            alert,
+        } => {
             let current = client.traffic_limit().await?;
             let limit = TrafficLimit {
                 enabled: state.map(SwitchState::is_on).unwrap_or(current.enabled),
@@ -151,10 +169,16 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
         Cmd::ClearDay { pretty } => print_json(&client.traffic_clear_day().await?, pretty),
         Cmd::SetClearDay { state, day } => {
             let current = client.traffic_clear_day().await?;
-            let enabled = state.map(SwitchState::is_on).or(current.enable).unwrap_or(false);
+            let enabled = state
+                .map(SwitchState::is_on)
+                .or(current.enable)
+                .unwrap_or(false);
             let day = match day {
                 Some(d) => d,
-                None => current.clearday.and_then(|d| u8::try_from(d).ok()).unwrap_or(1),
+                None => current
+                    .clearday
+                    .and_then(|d| u8::try_from(d).ok())
+                    .unwrap_or(1),
             };
             client.set_traffic_clear_day(enabled, day).await?;
             ok()

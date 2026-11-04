@@ -13,7 +13,9 @@ pub struct VoipGetRegStatusCommand {
 
 impl Default for VoipGetRegStatusCommand {
     fn default() -> Self {
-        Self { source_module: RPC_MODULE_NAME }
+        Self {
+            source_module: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(VoipGetRegStatusCommand => "zwrt_voip_api", "voip_get_reg_status");
@@ -26,7 +28,9 @@ pub struct VoipGetSipAccountCommand {
 
 impl Default for VoipGetSipAccountCommand {
     fn default() -> Self {
-        Self { source_module: RPC_MODULE_NAME }
+        Self {
+            source_module: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(VoipGetSipAccountCommand => "zwrt_voip_api", "voip_get_sip_account");
@@ -113,8 +117,18 @@ mod tests {
     #[test]
     fn voip_commands() {
         let web = json!({"source_module": "web"});
-        check(&VoipGetRegStatusCommand::default(), "zwrt_voip_api", "voip_get_reg_status", web.clone());
-        check(&VoipGetSipAccountCommand::default(), "zwrt_voip_api", "voip_get_sip_account", web);
+        check(
+            &VoipGetRegStatusCommand::default(),
+            "zwrt_voip_api",
+            "voip_get_reg_status",
+            web.clone(),
+        );
+        check(
+            &VoipGetSipAccountCommand::default(),
+            "zwrt_voip_api",
+            "voip_get_sip_account",
+            web,
+        );
         check(
             &VoipSetSipAccountCommand {
                 source_module: RPC_MODULE_NAME,
@@ -170,13 +184,18 @@ mod tests {
     #[test]
     fn voice_commands() {
         check(
-            &SetVoiceWorkTypeCommand { voice_work_type: "VOIP".into(), source_module: RPC_MODULE_NAME },
+            &SetVoiceWorkTypeCommand {
+                voice_work_type: "VOIP".into(),
+                source_module: RPC_MODULE_NAME,
+            },
             "zwrt_voice",
             "set_voice_work_type",
             json!({"voice_work_type": "VOIP", "source_module": "web"}),
         );
         check(
-            &VoiceDebugVoiceSetCommand { debug_set_voice: true },
+            &VoiceDebugVoiceSetCommand {
+                debug_set_voice: true,
+            },
             "zwrt_voice",
             "voice_debug_voice_set",
             json!({"debug_set_voice": 1}),

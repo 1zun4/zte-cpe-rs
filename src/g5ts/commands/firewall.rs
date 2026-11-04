@@ -196,12 +196,16 @@ mod tests {
             }),
         );
         check(
-            RouterSetPortforwardCommand::Delete { section_id: vec!["cfg1".into(), "cfg2".into()] },
+            RouterSetPortforwardCommand::Delete {
+                section_id: vec!["cfg1".into(), "cfg2".into()],
+            },
             "router_set_portforward",
             json!({"action": "delete", "section_id": ["cfg1", "cfg2"]}),
         );
         check(
-            RouterSetPortforwardSwitchCommand { portforward_enable: true },
+            RouterSetPortforwardSwitchCommand {
+                portforward_enable: true,
+            },
             "router_set_portforward_switch",
             json!({"portforward_enable": 1}),
         );
@@ -221,12 +225,16 @@ mod tests {
             }),
         );
         check(
-            RouterSetPortmappingCommand::Delete { section_id: vec!["cfg1".into()] },
+            RouterSetPortmappingCommand::Delete {
+                section_id: vec!["cfg1".into()],
+            },
             "router_set_portmapping",
             json!({"action": "delete", "section_id": ["cfg1"]}),
         );
         check(
-            RouterSetPortmappingSwitchCommand { portmapping_enable: false },
+            RouterSetPortmappingSwitchCommand {
+                portmapping_enable: false,
+            },
             "router_set_portmapping_switch",
             json!({"portmapping_enable": 0}),
         );
@@ -257,7 +265,9 @@ mod tests {
             }),
         );
         check(
-            RouterSetMacipportFilterCommand::Delete { section_id: vec!["cfg1".into()] },
+            RouterSetMacipportFilterCommand::Delete {
+                section_id: vec!["cfg1".into()],
+            },
             "router_set_macipport_filter",
             json!({"action": "delete", "section_id": ["cfg1"]}),
         );
@@ -279,7 +289,9 @@ mod tests {
             json!({"action": "add", "enable": 1, "target": "DROP", "fqdn": "example.com"}),
         );
         check(
-            RouterSetDomainFilterCommand::Delete { section_id: vec!["cfg1".into()] },
+            RouterSetDomainFilterCommand::Delete {
+                section_id: vec!["cfg1".into()],
+            },
             "router_set_domain_filter",
             json!({"action": "delete", "section_id": ["cfg1"]}),
         );
@@ -287,9 +299,15 @@ mod tests {
 
     #[test]
     fn switches() {
-        check(RouterSetNatSwitchCommand { enable: true }, "router_set_nat_switch", json!({"enable": 1}));
         check(
-            RouterSetAlgSwitchCommand { alg_sip_enable: false },
+            RouterSetNatSwitchCommand { enable: true },
+            "router_set_nat_switch",
+            json!({"enable": 1}),
+        );
+        check(
+            RouterSetAlgSwitchCommand {
+                alg_sip_enable: false,
+            },
             "router_set_alg_switch",
             json!({"alg_sip_enable": 0}),
         );
@@ -302,9 +320,15 @@ mod tests {
             "router_set_remote_acl",
             json!({"isTest": false, "remote_web_access_enable": 0, "wan_ping_enable": 1}),
         );
-        check(RouterGetWifiIsolateCommand {}, "router_get_wifi_isolate", json!({}));
         check(
-            RouterSetWifiIsolateCommand { guest_access_restrict_enable: true },
+            RouterGetWifiIsolateCommand {},
+            "router_get_wifi_isolate",
+            json!({}),
+        );
+        check(
+            RouterSetWifiIsolateCommand {
+                guest_access_restrict_enable: true,
+            },
             "router_set_wifi_isolate",
             json!({"guest_access_restrict_enable": 1}),
         );

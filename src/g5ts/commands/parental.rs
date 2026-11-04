@@ -67,7 +67,9 @@ mod tests {
     fn commands() {
         let mac = "AA:BB:CC:DD:EE:FF";
         check(
-            RouterGetPctrlByMacCommand { src_mac: mac.into() },
+            RouterGetPctrlByMacCommand {
+                src_mac: mac.into(),
+            },
             "router_get_pctrl_by_mac",
             json!({"src_mac": mac}),
         );
@@ -101,15 +103,23 @@ mod tests {
             }),
         );
         check(
-            RouterSetPctrlCommand::Delete { section_id: vec!["cfg1".into()] },
+            RouterSetPctrlCommand::Delete {
+                section_id: vec!["cfg1".into()],
+            },
             "router_set_pctrl",
             json!({"action": "delete", "section_id": ["cfg1"]}),
         );
         check(
-            RouterDeletePctrlByMacCommand { src_mac: mac.into() },
+            RouterDeletePctrlByMacCommand {
+                src_mac: mac.into(),
+            },
             "router_delete_pctrl_by_mac",
             json!({"src_mac": mac}),
         );
-        check(RouterGetMacsSettedPctrlCommand {}, "router_get_macs_setted_pctrl", json!({}));
+        check(
+            RouterGetMacsSettedPctrlCommand {},
+            "router_get_macs_setted_pctrl",
+            json!({}),
+        );
     }
 }

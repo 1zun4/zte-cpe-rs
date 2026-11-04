@@ -181,7 +181,11 @@ fn join_bands(bands: &[u16]) -> Result<String> {
     if bands.is_empty() {
         bail!("at least one band is required");
     }
-    Ok(bands.iter().map(u16::to_string).collect::<Vec<_>>().join(","))
+    Ok(bands
+        .iter()
+        .map(u16::to_string)
+        .collect::<Vec<_>>()
+        .join(","))
 }
 
 impl NetInfo {
@@ -202,7 +206,9 @@ impl NetInfo {
         let mut parts = lock.split(',').map(str::trim);
         let pci = parts.next()?.parse().ok()?;
         let arfcn = parts.next()?.parse().ok()?;
-        let band = parts.next().and_then(|b| b.trim_start_matches(['n', 'N']).parse().ok())?;
+        let band = parts
+            .next()
+            .and_then(|b| b.trim_start_matches(['n', 'N']).parse().ok())?;
         Some(NrCellLock { pci, arfcn, band })
     }
 
@@ -265,9 +271,15 @@ impl NetSelect {
     }
 
     pub fn parse(s: &str) -> Option<Self> {
-        [Self::Auto, Self::LteAndNr, Self::Nsa, Self::OnlyNr, Self::OnlyLte]
-            .into_iter()
-            .find(|m| m.as_str() == s)
+        [
+            Self::Auto,
+            Self::LteAndNr,
+            Self::Nsa,
+            Self::OnlyNr,
+            Self::OnlyLte,
+        ]
+        .into_iter()
+        .find(|m| m.as_str() == s)
     }
 }
 
@@ -439,9 +451,11 @@ impl G5tsClient {
     }
 
     pub async fn set_net_select(&self, mode: NetSelect) -> Result<()> {
-        self.send(&SetNetSelectCommand { net_select: mode.as_str() })
-            .await
-            .context("Failed to set network mode")?;
+        self.send(&SetNetSelectCommand {
+            net_select: mode.as_str(),
+        })
+        .await
+        .context("Failed to set network mode")?;
         Ok(())
     }
 
@@ -451,9 +465,11 @@ impl G5tsClient {
 
     /// See [`LTE_BANDS`].
     pub async fn set_lte_bands(&self, bands: &[u16]) -> Result<()> {
-        self.send(&NwinfoSetLteExtBandCommand { lte_band: join_bands(bands)? })
-            .await
-            .context("Failed to set LTE bands")?;
+        self.send(&NwinfoSetLteExtBandCommand {
+            lte_band: join_bands(bands)?,
+        })
+        .await
+        .context("Failed to set LTE bands")?;
         Ok(())
     }
 
@@ -522,7 +538,9 @@ impl G5tsClient {
             .call(&NwinfoMNetselectContentsCommand::default())
             .await
             .context("Failed to get network scan results")?;
-        Ok(parse_scan_results(&r.m_netselect_contents.unwrap_or_default()))
+        Ok(parse_scan_results(
+            &r.m_netselect_contents.unwrap_or_default(),
+        ))
     }
 
     /// Takes up to a few minutes.
@@ -594,9 +612,11 @@ impl G5tsClient {
     }
 
     pub async fn set_antenna(&self, mode: AntennaMode) -> Result<()> {
-        self.send(&NwinfoSetExternalAntCommand { ant_ext_inter_state: mode.as_str() })
-            .await
-            .context("Failed to set antenna")?;
+        self.send(&NwinfoSetExternalAntCommand {
+            ant_ext_inter_state: mode.as_str(),
+        })
+        .await
+        .context("Failed to set antenna")?;
         Ok(())
     }
 
@@ -645,7 +665,9 @@ impl G5tsClient {
             tokio::time::sleep(POLL_INTERVAL).await;
             let p = self.signal_detect_progress().await?;
             if p.done() {
-                return p.quality.ok_or_else(|| anyhow!("router reported no quality value"));
+                return p
+                    .quality
+                    .ok_or_else(|| anyhow!("router reported no quality value"));
             }
             if tokio::time::Instant::now() >= deadline {
                 let _ = self.signal_detect_cancel().await;
@@ -664,7 +686,12 @@ impl G5tsClient {
     }
 
     /// `date_ms` is Unix time in milliseconds.
-    pub async fn add_signal_quality_record(&self, location: &str, quality: i64, date_ms: i64) -> Result<()> {
+    pub async fn add_signal_quality_record(
+        &self,
+        location: &str,
+        quality: i64,
+        date_ms: i64,
+    ) -> Result<()> {
         if location.contains("($)") {
             bail!("location must not contain \"($)\"");
         }
@@ -689,9 +716,11 @@ impl G5tsClient {
     }
 
     pub async fn delete_signal_quality_record(&self, id: &str) -> Result<()> {
-        self.send(&NwinfoDeleteItemSignalQualityCommand { section_id: vec![id.to_string()] })
-            .await
-            .context("Failed to delete signal quality record")?;
+        self.send(&NwinfoDeleteItemSignalQualityCommand {
+            section_id: vec![id.to_string()],
+        })
+        .await
+        .context("Failed to delete signal quality record")?;
         Ok(())
     }
 }
@@ -719,7 +748,10 @@ mod tests {
         assert_eq!(n.signalbar, Some(5));
         assert_eq!(n.nr5g_snr, Some(16.5));
         assert_eq!(n.lte_rsrp, Some(-95));
-        assert_eq!(NetSelect::parse(n.net_select.as_deref().unwrap()), Some(NetSelect::Auto));
+        assert_eq!(
+            NetSelect::parse(n.net_select.as_deref().unwrap()),
+            Some(NetSelect::Auto)
+        );
         assert!(n.extra.contains_key("new_field"));
         let locks = n.band_locks();
         assert_eq!(locks.lte_bands, LTE_BANDS);
@@ -731,19 +763,39 @@ mod tests {
 
     #[test]
     fn nr_cell_lock() {
-        let n = NetInfo { lock_nr_cell: Some("897,431070,1".into()), ..Default::default() };
-        assert_eq!(n.nr_cell_lock(), Some(NrCellLock { pci: 897, arfcn: 431070, band: 1 }));
-        let n = NetInfo { lock_nr_cell: Some(",,".into()), ..Default::default() };
+        let n = NetInfo {
+            lock_nr_cell: Some("897,431070,1".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            n.nr_cell_lock(),
+            Some(NrCellLock {
+                pci: 897,
+                arfcn: 431070,
+                band: 1
+            })
+        );
+        let n = NetInfo {
+            lock_nr_cell: Some(",,".into()),
+            ..Default::default()
+        };
         assert_eq!(n.nr_cell_lock(), None);
     }
 
     #[test]
     fn scan_results() {
-        let r = parse_scan_results("2,\"Telekom.de\",26201,7;1,\"vodafone\",\"26202\",12;3,\"o2\",26203,0;");
+        let r = parse_scan_results(
+            "2,\"Telekom.de\",26201,7;1,\"vodafone\",\"26202\",12;3,\"o2\",26203,0;",
+        );
         assert_eq!(r.len(), 3);
         assert_eq!(
             r[0],
-            ScannedNetwork { state: 2, short_name: "Telekom.de".into(), numeric: "26201".into(), rat: 7 }
+            ScannedNetwork {
+                state: 2,
+                short_name: "Telekom.de".into(),
+                numeric: "26201".into(),
+                rat: 7
+            }
         );
         assert_eq!(r[1].numeric, "26202");
         assert_eq!(r[1].rat, 12);
@@ -752,10 +804,12 @@ mod tests {
 
     #[test]
     fn progress_sample() {
-        let p: SignalDetectProgress = serde_json::from_value(json!({"progress": "", "quality": ""})).unwrap();
+        let p: SignalDetectProgress =
+            serde_json::from_value(json!({"progress": "", "quality": ""})).unwrap();
         assert_eq!(p.progress, None);
         assert!(!p.done());
-        let p: SignalDetectProgress = serde_json::from_value(json!({"progress": "4", "quality": "3"})).unwrap();
+        let p: SignalDetectProgress =
+            serde_json::from_value(json!({"progress": "4", "quality": "3"})).unwrap();
         assert!(p.done());
         assert_eq!(p.quality, Some(3));
     }
@@ -763,7 +817,8 @@ mod tests {
     #[test]
     fn antenna_samples() {
         let s: AntennaState =
-            serde_json::from_value(json!({"ant_state": "internal", "ant_ext_to_inter_flag": ""})).unwrap();
+            serde_json::from_value(json!({"ant_state": "internal", "ant_ext_to_inter_flag": ""}))
+                .unwrap();
         assert_eq!(s.ant_state.as_deref(), Some("internal"));
         let r: AntennaRsrp = serde_json::from_value(
             json!({"int_rsrp0": "-83", "int_rsrp1": "-75", "ext_rsrp0": "-82", "ext_rsrp1": "-75"}),
@@ -774,7 +829,8 @@ mod tests {
         let r: AntennaRsrp =
             serde_json::from_value(json!({"ext_rsrp0": "-140", "ext_rsrp1": "-75"})).unwrap();
         assert!(!r.external_usable());
-        let r: AntennaRsrp = serde_json::from_value(json!({"ext_rsrp0": "", "ext_rsrp1": "-75"})).unwrap();
+        let r: AntennaRsrp =
+            serde_json::from_value(json!({"ext_rsrp0": "", "ext_rsrp1": "-75"})).unwrap();
         assert!(!r.external_usable());
     }
 

@@ -1,6 +1,6 @@
+use crate::cli::client::Client;
 use anyhow::{Result, anyhow, bail};
 use clap::{Subcommand, ValueEnum};
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::mesh::{MeshNodeNightModeSettings, MeshNodeType};
 
 use crate::cli::args::SwitchState;

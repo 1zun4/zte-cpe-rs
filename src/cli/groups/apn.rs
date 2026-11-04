@@ -1,6 +1,6 @@
+use crate::cli::client::Client;
 use anyhow::{Result, anyhow, bail};
 use clap::{Subcommand, ValueEnum};
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::apn::{ApnSelection, ManualApn};
 
 use crate::cli::output::{ok, print_json};
@@ -96,7 +96,15 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
     match cmd {
         Cmd::List { pretty } => print_json(&client.apn_settings().await?, pretty),
         Cmd::Active { pretty } => print_json(&client.active_apn().await?, pretty),
-        Cmd::Add { name, apn, pdp, auth, username, password, activate } => {
+        Cmd::Add {
+            name,
+            apn,
+            pdp,
+            auth,
+            username,
+            password,
+            activate,
+        } => {
             let id = client
                 .add_manual_apn(&ManualApn {
                     profile_name: name,
@@ -113,8 +121,18 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             println!("{id}");
             Ok(())
         }
-        Cmd::Modify { id, name, apn, pdp, auth, username, password } => {
-            if [&name, &apn, &username, &password].iter().all(|v| v.is_none())
+        Cmd::Modify {
+            id,
+            name,
+            apn,
+            pdp,
+            auth,
+            username,
+            password,
+        } => {
+            if [&name, &apn, &username, &password]
+                .iter()
+                .all(|v| v.is_none())
                 && pdp.is_none()
                 && auth.is_none()
             {

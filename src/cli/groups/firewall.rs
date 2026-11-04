@@ -1,7 +1,7 @@
+use crate::cli::client::Client;
 use anyhow::{Context, Result, bail};
 use clap::{Subcommand, ValueEnum};
 use serde_json::json;
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::firewall::{
     FilterProtocol, IpFamily, PortFilter, PortForward, PortMapping, Protocol,
 };
@@ -206,8 +206,14 @@ pub enum Cmd {
 
 fn parse_ports(s: &str) -> Result<(u16, u16)> {
     let (a, b) = s.split_once('-').unwrap_or((s, s));
-    let a: u16 = a.trim().parse().with_context(|| format!("invalid port in {s:?}"))?;
-    let b: u16 = b.trim().parse().with_context(|| format!("invalid port in {s:?}"))?;
+    let a: u16 = a
+        .trim()
+        .parse()
+        .with_context(|| format!("invalid port in {s:?}"))?;
+    let b: u16 = b
+        .trim()
+        .parse()
+        .with_context(|| format!("invalid port in {s:?}"))?;
     if a == 0 || a > b {
         bail!("invalid port range {s:?}");
     }
@@ -235,7 +241,12 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             pretty,
         ),
         Cmd::Forwards { pretty } => print_json(&client.firewall_port_forwards().await?, pretty),
-        Cmd::AddForward { ip, ports, proto, comment } => {
+        Cmd::AddForward {
+            ip,
+            ports,
+            proto,
+            comment,
+        } => {
             let (port_start, port_end) = parse_ports(&ports)?;
             client
                 .firewall_add_port_forward(&PortForward {
@@ -257,7 +268,13 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             ok()
         }
         Cmd::Mappings { pretty } => print_json(&client.firewall_port_mappings().await?, pretty),
-        Cmd::AddMapping { src_port, dest_ip, dest_port, proto, comment } => {
+        Cmd::AddMapping {
+            src_port,
+            dest_ip,
+            dest_port,
+            proto,
+            comment,
+        } => {
             client
                 .firewall_add_port_mapping(&PortMapping {
                     source_port: src_port,
@@ -300,7 +317,11 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             {
                 bail!("ports only apply to tcp and udp");
             }
-            if mac.is_none() && src_ip.is_none() && dest_ip.is_none() && src_ports.is_none() && dest_ports.is_none()
+            if mac.is_none()
+                && src_ip.is_none()
+                && dest_ip.is_none()
+                && src_ports.is_none()
+                && dest_ports.is_none()
             {
                 bail!("give at least one of --mac, --src-ip, --dest-ip, --src-ports, --dest-ports");
             }
@@ -326,7 +347,10 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             client.firewall_delete_port_filters(&sections).await?;
             ok()
         }
-        Cmd::SetFilter { state, default_policy } => {
+        Cmd::SetFilter {
+            state,
+            default_policy,
+        } => {
             if state.is_none() && default_policy.is_none() {
                 bail!("give --state and/or --default-policy");
             }
@@ -373,7 +397,8 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
                 .firewall_set_remote_access(
                     web.map(SwitchState::is_on)
                         .unwrap_or(cur.remote_web_access_enable.unwrap_or(false)),
-                    ping.map(SwitchState::is_on).unwrap_or(cur.wan_ping_enable.unwrap_or(false)),
+                    ping.map(SwitchState::is_on)
+                        .unwrap_or(cur.wan_ping_enable.unwrap_or(false)),
                 )
                 .await?;
             ok()

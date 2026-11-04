@@ -459,7 +459,9 @@ impl G5tsClient {
                 filter,
             })
             .await
-            .with_context(|| format!("Failed to read UCI {config} sections of type {section_type}"))?;
+            .with_context(|| {
+                format!("Failed to read UCI {config} sections of type {section_type}")
+            })?;
         uci_sections(resp.values)
     }
 
@@ -531,9 +533,11 @@ impl G5tsClient {
     }
 
     pub async fn lan_delete_offline_device(&self, mac: &str) -> Result<()> {
-        self.send(&RouterDeleteOfflineByMacCommand { mac_address: mac.to_string() })
-            .await
-            .context("Failed to delete offline device")?;
+        self.send(&RouterDeleteOfflineByMacCommand {
+            mac_address: mac.to_string(),
+        })
+        .await
+        .context("Failed to delete offline device")?;
         Ok(())
     }
 
@@ -580,8 +584,14 @@ impl G5tsClient {
     }
 
     pub async fn lan_settings(&self) -> Result<LanSettings> {
-        let dhcp = self.lan_uci_router_dhcp().await.context("Failed to get DHCP settings")?;
-        let net = self.lan_uci_router_network().await.context("Failed to get LAN settings")?;
+        let dhcp = self
+            .lan_uci_router_dhcp()
+            .await
+            .context("Failed to get DHCP settings")?;
+        let net = self
+            .lan_uci_router_network()
+            .await
+            .context("Failed to get LAN settings")?;
         Ok(LanSettings {
             ip_address: net.lan_ipaddr.unwrap_or_default(),
             subnet_mask: dhcp.lan_netmask.unwrap_or_default(),
@@ -609,15 +619,24 @@ impl G5tsClient {
     }
 
     pub async fn lan_wan_mtu(&self) -> Result<WanMtu> {
-        let net = self.lan_uci_router_network().await.context("Failed to get MTU")?;
+        let net = self
+            .lan_uci_router_network()
+            .await
+            .context("Failed to get MTU")?;
         let num = |v: Option<String>, d| v.and_then(|s| s.trim().parse().ok()).unwrap_or(d);
-        Ok(WanMtu { mtu: num(net.mtu, 1500), mss: num(net.mss, 1460) })
+        Ok(WanMtu {
+            mtu: num(net.mtu, 1500),
+            mss: num(net.mss, 1460),
+        })
     }
 
     pub async fn lan_set_wan_mtu(&self, v: WanMtu) -> Result<()> {
-        self.send(&RouterSetWanMtuCommand { mtu: v.mtu, mss: v.mss })
-            .await
-            .context("Failed to set MTU/MSS")?;
+        self.send(&RouterSetWanMtuCommand {
+            mtu: v.mtu,
+            mss: v.mss,
+        })
+        .await
+        .context("Failed to set MTU/MSS")?;
         Ok(())
     }
 
@@ -637,8 +656,14 @@ impl G5tsClient {
     }
 
     pub async fn lan_cable_mode(&self) -> Result<Option<CableMode>> {
-        let net = self.lan_uci_router_network().await.context("Failed to get cable WAN mode")?;
-        Ok(net.cable_opms_wan_mode.as_deref().and_then(CableMode::parse))
+        let net = self
+            .lan_uci_router_network()
+            .await
+            .context("Failed to get cable WAN mode")?;
+        Ok(net
+            .cable_opms_wan_mode
+            .as_deref()
+            .and_then(CableMode::parse))
     }
 
     pub async fn lan_set_wan_source(&self, source: WanSource) -> Result<()> {
@@ -657,9 +682,11 @@ impl G5tsClient {
                 cable.as_str().to_string()
             }
         };
-        self.send(&RouterSetWanModeCommand { opms_wan_mode: mode })
-            .await
-            .context("Failed to set WAN mode")?;
+        self.send(&RouterSetWanModeCommand {
+            opms_wan_mode: mode,
+        })
+        .await
+        .context("Failed to set WAN mode")?;
         Ok(())
     }
 
@@ -789,22 +816,29 @@ impl G5tsClient {
         if sections.is_empty() {
             return Ok(());
         }
-        self.send(&RouterSetMacIpBindCommand::Delete { section_id: sections.to_vec() })
-            .await
-            .context("Failed to delete static leases")?;
+        self.send(&RouterSetMacIpBindCommand::Delete {
+            section_id: sections.to_vec(),
+        })
+        .await
+        .context("Failed to delete static leases")?;
         Ok(())
     }
 
     /// Whether only devices with a static lease may use the LAN.
     pub async fn lan_mac_ip_binding_enabled(&self) -> Result<bool> {
-        let net = self.lan_uci_router_network().await.context("Failed to get MAC/IP binding")?;
+        let net = self
+            .lan_uci_router_network()
+            .await
+            .context("Failed to get MAC/IP binding")?;
         Ok(net.mac_ip_bond_enable.unwrap_or(false))
     }
 
     pub async fn lan_set_mac_ip_binding(&self, enabled: bool) -> Result<()> {
-        self.send(&RouterSetMacIpBondSwitchCommand { mac_ip_bond_enable: enabled })
-            .await
-            .context("Failed to set MAC/IP binding")?;
+        self.send(&RouterSetMacIpBondSwitchCommand {
+            mac_ip_bond_enable: enabled,
+        })
+        .await
+        .context("Failed to set MAC/IP binding")?;
         Ok(())
     }
 }
@@ -910,7 +944,10 @@ mod tests {
             }]
         }))
         .unwrap();
-        assert_eq!(w.wireless_access_list_info[0].interface_type.as_deref(), Some("5G"));
+        assert_eq!(
+            w.wireless_access_list_info[0].interface_type.as_deref(),
+            Some("5G")
+        );
 
         let o: OfflineList = serde_json::from_value(json!({"offline_list_info": ""})).unwrap();
         assert!(o.offline_list_info.is_empty());
@@ -986,6 +1023,9 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(n.mac_ip_bond_enable, Some(false));
-        assert_eq!(CableMode::parse(n.cable_opms_wan_mode.as_deref().unwrap()), Some(CableMode::Dhcp));
+        assert_eq!(
+            CableMode::parse(n.cable_opms_wan_mode.as_deref().unwrap()),
+            Some(CableMode::Dhcp)
+        );
     }
 }

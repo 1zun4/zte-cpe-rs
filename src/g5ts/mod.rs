@@ -67,9 +67,18 @@ pub(crate) const RPC_MODULE_NAME: &str = "web";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UbusError {
     /// Non-zero ubus status code in `result[0]`.
-    Status { code: i64, object: String, method: String },
+    Status {
+        code: i64,
+        object: String,
+        method: String,
+    },
     /// JSON-RPC level error (e.g. object not found, access denied).
-    Rpc { code: i64, message: String, object: String, method: String },
+    Rpc {
+        code: i64,
+        message: String,
+        object: String,
+        method: String,
+    },
 }
 
 impl UbusError {
@@ -82,7 +91,10 @@ impl UbusError {
     pub fn is_not_found(&self) -> bool {
         matches!(
             self,
-            UbusError::Rpc { code: -32000 | -32601, .. } | UbusError::Status { code: 3 | 4, .. }
+            UbusError::Rpc {
+                code: -32000 | -32601,
+                ..
+            } | UbusError::Status { code: 3 | 4, .. }
         )
     }
 }
@@ -106,12 +118,21 @@ fn ubus_status_name(code: i64) -> &'static str {
 impl std::fmt::Display for UbusError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            UbusError::Status { code, object, method } => write!(
+            UbusError::Status {
+                code,
+                object,
+                method,
+            } => write!(
                 f,
                 "ubus {object}.{method} failed: {} (code {code})",
                 ubus_status_name(*code)
             ),
-            UbusError::Rpc { code, message, object, method } => {
+            UbusError::Rpc {
+                code,
+                message,
+                object,
+                method,
+            } => {
                 write!(f, "ubus {object}.{method} failed: {message} (code {code})")
             }
         }
@@ -222,7 +243,9 @@ impl G5tsClient {
 
     fn aes_key(&self) -> Result<[u8; 32]> {
         self.session.read().unwrap().aes_key.ok_or_else(|| {
-            anyhow!("encryption not established with the router (key exchange failed or not logged in)")
+            anyhow!(
+                "encryption not established with the router (key exchange failed or not logged in)"
+            )
         })
     }
 
@@ -238,7 +261,8 @@ impl G5tsClient {
     }
 
     pub(crate) fn decrypt_lossy(&self, ciphertext: &str) -> String {
-        self.decrypt(ciphertext).unwrap_or_else(|_| ciphertext.to_string())
+        self.decrypt(ciphertext)
+            .unwrap_or_else(|_| ciphertext.to_string())
     }
 
     pub(crate) async fn do_login(&self, password: &str) -> Result<()> {
@@ -301,7 +325,9 @@ impl G5tsClient {
             .ok_or_else(|| anyhow!("Unexpected PEM format"))?
             .trim()
             .replace(['\n', '\r'], "");
-        let der = BASE64.decode(pem_body).context("Failed to decode PEM base64")?;
+        let der = BASE64
+            .decode(pem_body)
+            .context("Failed to decode PEM base64")?;
         let pub_key = rsa::RsaPublicKey::from_public_key_der(&der)
             .context("Failed to parse RSA public key DER")?;
 
@@ -320,9 +346,11 @@ impl G5tsClient {
             (key, BASE64.encode(encrypted))
         };
 
-        self.send(&commands::SetEncryptionKeyCommand { web_enstr: encrypted_b64 })
-            .await
-            .context("Failed to set encryption key")?;
+        self.send(&commands::SetEncryptionKeyCommand {
+            web_enstr: encrypted_b64,
+        })
+        .await
+        .context("Failed to set encryption key")?;
 
         self.session.write().unwrap().aes_key = Some(key);
         Ok(())
@@ -353,7 +381,8 @@ impl G5tsClient {
         match self.send_with_session(&token, command).await {
             Err(e)
                 if command.authenticated()
-                    && e.downcast_ref::<UbusError>().is_some_and(UbusError::is_access_denied) =>
+                    && e.downcast_ref::<UbusError>()
+                        .is_some_and(UbusError::is_access_denied) =>
             {
                 self.relogin_after_denied(&token).await?;
                 self.send_with_session(&self.token(), command).await
@@ -373,7 +402,9 @@ impl G5tsClient {
             .unwrap()
             .password
             .clone()
-            .ok_or_else(|| anyhow!("router session expired and no password is stored; log in first"))?;
+            .ok_or_else(|| {
+                anyhow!("router session expired and no password is stored; log in first")
+            })?;
         log::debug!("router session expired, logging in again");
         Box::pin(self.do_login(&password))
             .await
@@ -413,7 +444,10 @@ impl G5tsClient {
             let token = token.split(';').next().unwrap_or(token).to_string();
             self.session.write().unwrap().web_token = Some(token);
         }
-        let bytes = response.bytes().await.context("Failed to read ubus response")?;
+        let bytes = response
+            .bytes()
+            .await
+            .context("Failed to read ubus response")?;
 
         // Some UCI values contain invalid UTF-8; don't fail the whole response.
         let text = String::from_utf8_lossy(&bytes);

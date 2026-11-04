@@ -1,20 +1,15 @@
 use super::GoformCommand;
 use serde::Serialize;
 
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 pub enum WiFiCoverage {
     #[serde(rename = "short_mode")]
     Short,
     #[serde(rename = "medium_mode")]
     Medium,
+    #[default]
     #[serde(rename = "long_mode")]
     Long,
-}
-
-impl Default for WiFiCoverage {
-    fn default() -> Self {
-        WiFiCoverage::Long
-    }
 }
 
 #[derive(Serialize, Default)]

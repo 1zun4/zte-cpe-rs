@@ -225,16 +225,38 @@ mod tests {
 
     #[test]
     fn router_client_commands() {
-        check(SetUpnpCommand { enable_upnp: 1 }, "router_set_upnp_switch", json!({"enable_upnp": 1}));
         check(
-            SetDmzCommand { dmz_enable: 1, dmz_ip: Some("192.168.0.9".into()) },
+            SetUpnpCommand { enable_upnp: 1 },
+            "router_set_upnp_switch",
+            json!({"enable_upnp": 1}),
+        );
+        check(
+            SetDmzCommand {
+                dmz_enable: 1,
+                dmz_ip: Some("192.168.0.9".into()),
+            },
             "router_set_dmz",
             json!({"dmz_enable": 1, "dmz_ip": "192.168.0.9"}),
         );
-        check(SetDmzCommand { dmz_enable: 0, dmz_ip: None }, "router_set_dmz", json!({"dmz_enable": 0}));
+        check(
+            SetDmzCommand {
+                dmz_enable: 0,
+                dmz_ip: None,
+            },
+            "router_set_dmz",
+            json!({"dmz_enable": 0}),
+        );
         check(GetRouterStatusCommand {}, "router_get_status", json!({}));
-        check(GetUserListNumCommand {}, "router_get_user_list_num", json!({}));
-        check(GetLanAccessListCommand {}, "router_lan_access_list", json!({}));
+        check(
+            GetUserListNumCommand {},
+            "router_get_user_list_num",
+            json!({}),
+        );
+        check(
+            GetLanAccessListCommand {},
+            "router_lan_access_list",
+            json!({}),
+        );
     }
 
     #[test]
@@ -243,24 +265,43 @@ mod tests {
         assert!(!cmd.authenticated());
         check(cmd, "router_get_status_no_auth", json!({}));
         check(
-            RouterWirelessAccessListCommand { start_id: 1, end_id: 64 },
+            RouterWirelessAccessListCommand {
+                start_id: 1,
+                end_id: 64,
+            },
             "router_wireless_access_list",
             json!({"start_id": 1, "end_id": 64}),
         );
         check(
-            RouterOfflineListCommand { start_id: 65, end_id: 128 },
+            RouterOfflineListCommand {
+                start_id: 65,
+                end_id: 128,
+            },
             "router_offline_list",
             json!({"start_id": 65, "end_id": 128}),
         );
         check(
-            RouterDeleteOfflineByMacCommand { mac_address: "AA:BB:CC:DD:EE:FF".into() },
+            RouterDeleteOfflineByMacCommand {
+                mac_address: "AA:BB:CC:DD:EE:FF".into(),
+            },
             "router_delete_offline_by_mac",
             json!({"mac_address": "AA:BB:CC:DD:EE:FF"}),
         );
-        check(RouterGetArptableCommand {}, "router_get_arptable", json!({}));
-        check(RouterGetModifiedLanHostnameCommand {}, "router_get_modified_lan_hostname", json!({}));
         check(
-            RouterModifyLanHostnameCommand { mac: "AA:BB:CC:DD:EE:FF".into(), hostname: "pc".into() },
+            RouterGetArptableCommand {},
+            "router_get_arptable",
+            json!({}),
+        );
+        check(
+            RouterGetModifiedLanHostnameCommand {},
+            "router_get_modified_lan_hostname",
+            json!({}),
+        );
+        check(
+            RouterModifyLanHostnameCommand {
+                mac: "AA:BB:CC:DD:EE:FF".into(),
+                hostname: "pc".into(),
+            },
             "router_modify_lan_hostname",
             json!({"mac": "AA:BB:CC:DD:EE:FF", "hostname": "pc"}),
         );
@@ -296,7 +337,10 @@ mod tests {
             json!({"ipaddr": "192.168.0.1", "netmask": "255.255.255.0", "ignore": 1}),
         );
         check(
-            RouterSetWanMtuCommand { mtu: 1500, mss: 1460 },
+            RouterSetWanMtuCommand {
+                mtu: 1500,
+                mss: 1460,
+            },
             "router_set_wan_mtu",
             json!({"mtu": 1500, "mss": 1460}),
         );
@@ -311,12 +355,16 @@ mod tests {
             json!({"action": "add", "mac": "AA:BB:CC:DD:EE:FF", "ip": "192.168.0.5", "name": "", "enable": 1}),
         );
         check(
-            RouterSetMacIpBindCommand::Delete { section_id: vec!["cfg01".into()] },
+            RouterSetMacIpBindCommand::Delete {
+                section_id: vec!["cfg01".into()],
+            },
             "router_set_mac_ip_bind",
             json!({"action": "delete", "section_id": ["cfg01"]}),
         );
         check(
-            RouterSetMacIpBondSwitchCommand { mac_ip_bond_enable: true },
+            RouterSetMacIpBondSwitchCommand {
+                mac_ip_bond_enable: true,
+            },
             "router_set_mac_ip_bond_switch",
             json!({"mac_ip_bond_enable": 1}),
         );
@@ -324,7 +372,11 @@ mod tests {
 
     #[test]
     fn wan_commands() {
-        check(RouterSetDhcpModeCommand {}, "router_set_dhcp_mode", json!({}));
+        check(
+            RouterSetDhcpModeCommand {},
+            "router_set_dhcp_mode",
+            json!({}),
+        );
         check(
             RouterSetStaticModeCommand {
                 ipaddr: "10.0.0.2".into(),
@@ -340,13 +392,23 @@ mod tests {
             }),
         );
         check(
-            RouterSetPppoeModeCommand { username: "user".into(), password: "enc".into() },
+            RouterSetPppoeModeCommand {
+                username: "user".into(),
+                password: "enc".into(),
+            },
             "router_set_pppoe_mode",
             json!({"username": "user", "password": "enc"}),
         );
-        check(RouterSetPppoeInfoMoveCommand {}, "router_set_pppoe_info_move", json!({}));
         check(
-            RouterSetCableParamBakCommand { cable_mode: "DHCP".into(), ..Default::default() },
+            RouterSetPppoeInfoMoveCommand {},
+            "router_set_pppoe_info_move",
+            json!({}),
+        );
+        check(
+            RouterSetCableParamBakCommand {
+                cable_mode: "DHCP".into(),
+                ..Default::default()
+            },
             "router_set_cable_param_bak",
             json!({"cable_mode": "DHCP"}),
         );
@@ -360,9 +422,15 @@ mod tests {
             "router_set_cable_param_bak",
             json!({"cable_mode": "PPPOE", "pppoe_user_name": "user", "pppoe_user_passwd": "enc"}),
         );
-        check(RouterGetWanModeParaCommand {}, "router_get_wan_mode_para", json!({}));
         check(
-            RouterSetWanModeCommand { opms_wan_mode: "LTE_BRIDGE".into() },
+            RouterGetWanModeParaCommand {},
+            "router_get_wan_mode_para",
+            json!({}),
+        );
+        check(
+            RouterSetWanModeCommand {
+                opms_wan_mode: "LTE_BRIDGE".into(),
+            },
             "router_set_wan_mode",
             json!({"opms_wan_mode": "LTE_BRIDGE"}),
         );
@@ -386,6 +454,9 @@ mod tests {
             section_type: "host".into(),
             filter: None,
         };
-        assert_eq!(serde_json::to_value(&cmd).unwrap(), json!({"config": "dhcp", "type": "host"}));
+        assert_eq!(
+            serde_json::to_value(&cmd).unwrap(),
+            json!({"config": "dhcp", "type": "host"})
+        );
     }
 }

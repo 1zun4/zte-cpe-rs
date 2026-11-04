@@ -99,7 +99,8 @@ pub struct VoiceConfig {
 
 impl VoiceConfig {
     pub fn debug_voice_enabled(&self) -> Option<bool> {
-        self.zte_voice_debug_voice_set.or(self.voice_debug_set_voice)
+        self.zte_voice_debug_voice_set
+            .or(self.voice_debug_set_voice)
     }
 }
 
@@ -152,11 +153,17 @@ impl VoipConfig {
             call_hold: self.voip_call_hold_enable.unwrap_or(false),
             three_way_calling: self.voip_three_way_talking_enable.unwrap_or(false),
             forward_unconditional: self.voip_call_fwd_unconditional_enable.unwrap_or(false),
-            forward_unconditional_number: self.voip_call_fwd_unconditional_number.clone().unwrap_or_default(),
+            forward_unconditional_number: self
+                .voip_call_fwd_unconditional_number
+                .clone()
+                .unwrap_or_default(),
             forward_busy: self.voip_call_fwd_busy_enable.unwrap_or(false),
             forward_busy_number: self.voip_call_fwd_busy_number.clone().unwrap_or_default(),
             forward_no_answer: self.voip_call_fwd_no_answer_enable.unwrap_or(false),
-            forward_no_answer_number: self.voip_call_fwd_no_answer_number.clone().unwrap_or_default(),
+            forward_no_answer_number: self
+                .voip_call_fwd_no_answer_number
+                .clone()
+                .unwrap_or_default(),
         }
     }
 }
@@ -174,7 +181,8 @@ impl G5tsClient {
             .await
             .context("Failed to get SIP account")?;
         if let Some(p) = account.authorized_password.as_deref() {
-            account.authorized_password = Some(self.decrypt(p).context("Failed to decrypt SIP password")?);
+            account.authorized_password =
+                Some(self.decrypt(p).context("Failed to decrypt SIP password")?);
         }
         Ok(account)
     }
@@ -259,9 +267,11 @@ impl G5tsClient {
 
     /// Developer option: enable or disable voice. Needs a reboot to take effect.
     pub async fn set_voice_debug(&self, enabled: bool) -> Result<()> {
-        self.send(&VoiceDebugVoiceSetCommand { debug_set_voice: enabled })
-            .await
-            .context("Failed to set voice switch")?;
+        self.send(&VoiceDebugVoiceSetCommand {
+            debug_set_voice: enabled,
+        })
+        .await
+        .context("Failed to set voice switch")?;
         Ok(())
     }
 }
@@ -300,10 +310,12 @@ mod tests {
     #[test]
     fn parse_voice_config() {
         let cfg: VoiceConfig =
-            serde_json::from_value(json!({"voice_debug_set_voice": 1, "voice_work_type": "VOIP"})).unwrap();
+            serde_json::from_value(json!({"voice_debug_set_voice": 1, "voice_work_type": "VOIP"}))
+                .unwrap();
         assert_eq!(cfg.voice_work_type.as_deref(), Some("VOIP"));
         assert_eq!(cfg.debug_voice_enabled(), Some(true));
-        let st: VoipRegStatus = serde_json::from_value(json!({"reg_status": "registered"})).unwrap();
+        let st: VoipRegStatus =
+            serde_json::from_value(json!({"reg_status": "registered"})).unwrap();
         assert_eq!(st.reg_status.as_deref(), Some("registered"));
     }
 }

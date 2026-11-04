@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::g5ts::commands::{
-    GetWwanIfaceCommand, GetWwandstCleardayCommand, GetWwandstCommand,
-    GetWwandstMonthlimitCommand, SetWwanIfaceCommand, SetWwandstCalibmonthCommand,
-    SetWwandstCleardayCommand, SetWwandstMonthlimitCommand,
+    GetWwanIfaceCommand, GetWwandstCleardayCommand, GetWwandstCommand, GetWwandstMonthlimitCommand,
+    SetWwanIfaceCommand, SetWwandstCalibmonthCommand, SetWwandstCleardayCommand,
+    SetWwandstMonthlimitCommand,
 };
 use crate::g5ts::serde_util::{opt_bool, opt_i64, opt_string, opt_u64};
 use crate::g5ts::{G5tsClient, RPC_MODULE_NAME};
@@ -113,7 +113,11 @@ pub enum TrafficLimitType {
 
 impl TrafficLimitType {
     fn from_code(code: Option<i64>) -> Self {
-        if code == Some(1) { Self::Time } else { Self::Data }
+        if code == Some(1) {
+            Self::Time
+        } else {
+            Self::Data
+        }
     }
 }
 
@@ -207,9 +211,12 @@ impl G5tsClient {
 
     /// Traffic counters for another `type` than the monthly one (2) the web UI uses.
     pub async fn traffic_stats_of_type(&self, stats_type: i32) -> Result<TrafficStats> {
-        self.call(&GetWwandstCommand { stats_type, ..Default::default() })
-            .await
-            .context("Failed to get traffic statistics")
+        self.call(&GetWwandstCommand {
+            stats_type,
+            ..Default::default()
+        })
+        .await
+        .context("Failed to get traffic statistics")
     }
 
     pub async fn traffic_limit_raw(&self) -> Result<RawTrafficLimit> {
@@ -237,7 +244,9 @@ impl G5tsClient {
         } else {
             SetWwandstMonthlimitCommand::default()
         };
-        self.send(&cmd).await.context("Failed to set traffic limit")?;
+        self.send(&cmd)
+            .await
+            .context("Failed to set traffic limit")?;
         Ok(())
     }
 
@@ -328,15 +337,26 @@ mod tests {
         assert_eq!(l.limit_type, TrafficLimitType::Data);
         assert_eq!(r.overflow, Some(false));
 
-        let r: RawTrafficLimit =
-            serde_json::from_value(json!({"enable": "1", "type": "1", "value": "36000", "ratio": 80})).unwrap();
+        let r: RawTrafficLimit = serde_json::from_value(
+            json!({"enable": "1", "type": "1", "value": "36000", "ratio": 80}),
+        )
+        .unwrap();
         let l = TrafficLimit::from(&r);
-        assert_eq!(l, TrafficLimit { enabled: true, limit_type: TrafficLimitType::Time, value: 36000, alert_percent: 80 });
+        assert_eq!(
+            l,
+            TrafficLimit {
+                enabled: true,
+                limit_type: TrafficLimitType::Time,
+                value: 36000,
+                alert_percent: 80
+            }
+        );
     }
 
     #[test]
     fn clearday_sample() {
-        let c: TrafficClearDay = serde_json::from_value(json!({"cid": 1, "enable": 1, "clearday": 1})).unwrap();
+        let c: TrafficClearDay =
+            serde_json::from_value(json!({"cid": 1, "enable": 1, "clearday": 1})).unwrap();
         assert_eq!(c.enable, Some(true));
         assert_eq!(c.clearday, Some(1));
     }

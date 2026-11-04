@@ -207,9 +207,11 @@ impl G5tsClient {
 
     /// `level`: `"1"` emergency, `"4"` error, `"5"` warning, `"6"` notice.
     pub async fn diag_set_syslog_level(&self, level: &str) -> Result<()> {
-        self.send(&RouterSetSyslogCommand { syslog_level: level.to_string() })
-            .await
-            .context("Failed to set system log level")?;
+        self.send(&RouterSetSyslogCommand {
+            syslog_level: level.to_string(),
+        })
+        .await
+        .context("Failed to set system log level")?;
         Ok(())
     }
 
@@ -235,9 +237,12 @@ impl G5tsClient {
 
     /// Pack the key logs and download the archive. Returns `(file name, contents)`.
     pub async fn diag_download_key_logs(&self) -> Result<(String, Vec<u8>)> {
-        self.send(&RouterGetSyslogCommand { tar_keylog: Some("tar".to_string()), ..Default::default() })
-            .await
-            .context("Failed to pack key logs")?;
+        self.send(&RouterGetSyslogCommand {
+            tar_keylog: Some("tar".to_string()),
+            ..Default::default()
+        })
+        .await
+        .context("Failed to pack key logs")?;
         let deadline = tokio::time::Instant::now() + TAR_TIMEOUT;
         loop {
             tokio::time::sleep(TAR_POLL).await;
@@ -302,9 +307,11 @@ impl G5tsClient {
     }
 
     pub async fn diag_set_modem_log(&self, running: bool) -> Result<()> {
-        self.send(&RouterWebuiCatchModemlogCommand { action: running as i32 })
-            .await
-            .context("Failed to switch modem log capture")?;
+        self.send(&RouterWebuiCatchModemlogCommand {
+            action: running as i32,
+        })
+        .await
+        .context("Failed to switch modem log capture")?;
         Ok(())
     }
 
@@ -321,16 +328,21 @@ impl G5tsClient {
     }
 
     pub async fn diag_stop_tcpdump(&self) -> Result<()> {
-        self.send(&RouterWebuiCatchTcpdumpCommand { action: 0, ..Default::default() })
-            .await
-            .context("Failed to stop packet capture")?;
+        self.send(&RouterWebuiCatchTcpdumpCommand {
+            action: 0,
+            ..Default::default()
+        })
+        .await
+        .context("Failed to stop packet capture")?;
         Ok(())
     }
 
     pub async fn diag_check_license_key(&self, key: &str) -> Result<LicenseCheck> {
-        self.call(&RouterWebuiCatchlogCheckKeyCommand { keyvalue: key.to_string() })
-            .await
-            .context("Failed to check license key")
+        self.call(&RouterWebuiCatchlogCheckKeyCommand {
+            keyvalue: key.to_string(),
+        })
+        .await
+        .context("Failed to check license key")
     }
 }
 
@@ -356,7 +368,8 @@ mod tests {
         assert_eq!(w.enable, Some(true));
 
         let l: LicenseCheck =
-            serde_json::from_value(json!({"result": 1, "expire_time": "2024-08-15 15:44:50"})).unwrap();
+            serde_json::from_value(json!({"result": 1, "expire_time": "2024-08-15 15:44:50"}))
+                .unwrap();
         assert_eq!(l.result, Some(1));
     }
 

@@ -1,7 +1,7 @@
+use crate::cli::client::Client;
 use anyhow::{Result, bail};
 use clap::{Subcommand, ValueEnum};
 use serde_json::json;
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::lan::{LanSettings, PppoeCredentials, StaticWanInfo, WanMtu, WanSource};
 
 use crate::cli::args::SwitchState;
@@ -213,7 +213,14 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             client.lan_set_hostname(&mac, &hostname).await?;
             ok()
         }
-        Cmd::Settings { ip, netmask, dhcp, dhcp_start, dhcp_end, lease_hours } => {
+        Cmd::Settings {
+            ip,
+            netmask,
+            dhcp,
+            dhcp_start,
+            dhcp_end,
+            lease_hours,
+        } => {
             let current = client.lan_settings().await?;
             if ip.is_none()
                 && netmask.is_none()
@@ -263,7 +270,16 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
                 .await?;
             ok()
         }
-        Cmd::SetCable { mode, ip, netmask, gateway, dns1, dns2, username, password } => {
+        Cmd::SetCable {
+            mode,
+            ip,
+            netmask,
+            gateway,
+            dns1,
+            dns2,
+            username,
+            password,
+        } => {
             match mode {
                 CableModeArg::Dhcp => client.lan_set_cable_dhcp().await?,
                 CableModeArg::Static => {
@@ -320,7 +336,9 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
         Cmd::SetDns { .. } => unreachable!(),
         Cmd::Uci { section, pretty } => match section {
             UciSectionArg::RouterDhcp => print_json(&client.lan_uci_router_dhcp().await?, pretty),
-            UciSectionArg::RouterNetwork => print_json(&client.lan_uci_router_network().await?, pretty),
+            UciSectionArg::RouterNetwork => {
+                print_json(&client.lan_uci_router_network().await?, pretty)
+            }
             UciSectionArg::NetworkLan => print_json(&client.lan_uci_network_lan().await?, pretty),
             UciSectionArg::DhcpLan => print_json(&client.lan_uci_dhcp_lan().await?, pretty),
         },

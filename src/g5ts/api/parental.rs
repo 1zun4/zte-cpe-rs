@@ -55,9 +55,15 @@ struct PctrlMacs {
 pub fn normalize_weekdays(days: &[String]) -> Result<String> {
     let mut picked = [false; 7];
     for d in days {
-        match WEEKDAYS.iter().position(|w| w.eq_ignore_ascii_case(d.trim())) {
+        match WEEKDAYS
+            .iter()
+            .position(|w| w.eq_ignore_ascii_case(d.trim()))
+        {
             Some(i) => picked[i] = true,
-            None => bail!("unknown weekday {d:?}, expected one of {}", WEEKDAYS.join(", ")),
+            None => bail!(
+                "unknown weekday {d:?}, expected one of {}",
+                WEEKDAYS.join(", ")
+            ),
         }
     }
     if !picked.contains(&true) {
@@ -103,7 +109,9 @@ fn parse_rules(data: Value) -> Result<Vec<PctrlRule>> {
 impl G5tsClient {
     pub async fn parental_rules(&self, mac: &str) -> Result<Vec<PctrlRule>> {
         let data = self
-            .send(&RouterGetPctrlByMacCommand { src_mac: mac.to_string() })
+            .send(&RouterGetPctrlByMacCommand {
+                src_mac: mac.to_string(),
+            })
             .await
             .context("Failed to get parental control rules")?;
         parse_rules(data)
@@ -131,7 +139,12 @@ impl G5tsClient {
         Ok(())
     }
 
-    pub async fn parental_modify_rule(&self, mac: &str, section: &str, s: &PctrlSchedule) -> Result<()> {
+    pub async fn parental_modify_rule(
+        &self,
+        mac: &str,
+        section: &str,
+        s: &PctrlSchedule,
+    ) -> Result<()> {
         self.send(&RouterSetPctrlCommand::Modify {
             src_mac: mac.to_string(),
             weekdays: normalize_weekdays(&s.weekdays)?,
@@ -146,16 +159,20 @@ impl G5tsClient {
     }
 
     pub async fn parental_delete_rule(&self, section: &str) -> Result<()> {
-        self.send(&RouterSetPctrlCommand::Delete { section_id: vec![section.to_string()] })
-            .await
-            .context("Failed to delete parental control rule")?;
+        self.send(&RouterSetPctrlCommand::Delete {
+            section_id: vec![section.to_string()],
+        })
+        .await
+        .context("Failed to delete parental control rule")?;
         Ok(())
     }
 
     pub async fn parental_clear(&self, mac: &str) -> Result<()> {
-        self.send(&RouterDeletePctrlByMacCommand { src_mac: mac.to_string() })
-            .await
-            .context("Failed to delete parental control rules")?;
+        self.send(&RouterDeletePctrlByMacCommand {
+            src_mac: mac.to_string(),
+        })
+        .await
+        .context("Failed to delete parental control rules")?;
         Ok(())
     }
 }
@@ -168,7 +185,10 @@ mod tests {
     #[test]
     fn weekdays() {
         let d = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(normalize_weekdays(&d(&["sat", "Mon", "SUN"])).unwrap(), "Sun Mon Sat");
+        assert_eq!(
+            normalize_weekdays(&d(&["sat", "Mon", "SUN"])).unwrap(),
+            "Sun Mon Sat"
+        );
         assert!(normalize_weekdays(&d(&["Monday"])).is_err());
         assert!(normalize_weekdays(&[]).is_err());
     }

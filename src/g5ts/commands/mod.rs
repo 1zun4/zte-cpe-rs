@@ -56,7 +56,11 @@ pub mod wlan;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use {apn::*, auth::*, data::*, ddns::*, device::*, diagnostics::*, firewall::*, mesh::*, network::*, parental::*, qos::*, router::*, sim::*, sms::*, system::*, time::*, update::*, voip::*, vpn::*, web::*, wlan::*};
+pub use {
+    apn::*, auth::*, data::*, ddns::*, device::*, diagnostics::*, firewall::*, mesh::*, network::*,
+    parental::*, qos::*, router::*, sim::*, sms::*, system::*, time::*, update::*, voip::*, vpn::*,
+    web::*, wlan::*,
+};
 
 pub trait UbusCommand: Serialize {
     fn module(&self) -> &'static str;

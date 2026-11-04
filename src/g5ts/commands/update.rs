@@ -38,7 +38,10 @@ ubus_command!(DmBroadcastRefreshDeviceinfoCommand => "zwrt_zte_dm", "broadcast_r
 pub struct DmSetUpdateModeCommand {
     #[serde(serialize_with = "bool_str01")]
     pub dm_update_mode: bool,
-    #[serde(serialize_with = "opt_bool_str01", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        serialize_with = "opt_bool_str01",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub dm_update_roam_permission: Option<bool>,
 }
 ubus_command!(DmSetUpdateModeCommand => "zwrt_zte_dm", "set_update_mode");
@@ -51,7 +54,9 @@ pub struct ClearUpdateResultCommand {
 
 impl Default for ClearUpdateResultCommand {
     fn default() -> Self {
-        Self { module_name: RPC_MODULE_NAME }
+        Self {
+            module_name: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(ClearUpdateResultCommand => "zwrt_upd.api", "clear_update_result");
@@ -65,7 +70,9 @@ pub struct GetUpdateResultCommand {
 
 impl Default for GetUpdateResultCommand {
     fn default() -> Self {
-        Self { module_name: RPC_MODULE_NAME }
+        Self {
+            module_name: RPC_MODULE_NAME,
+        }
     }
 }
 ubus_command!(GetUpdateResultCommand => "zwrt_fota_res.api", "get_update_result");
@@ -85,20 +92,56 @@ mod tests {
     #[test]
     fn dm_commands() {
         let dm = "zwrt_zte_dm";
-        check(&DmCheckNewVersionCommand::default(), dm, "check_new_version", json!({}));
-        check(&DmBroadcastCheckNewVersionCommand::default(), dm, "broadcast_check_new_version", json!({}));
-        check(&DmConfirmDownloadCommand::default(), dm, "confirm_download", json!({}));
-        check(&DmBroadcastConfirmDownloadCommand::default(), dm, "broadcast_confirm_download", json!({}));
-        check(&DmCancelDownloadCommand::default(), dm, "cancel_download", json!({}));
-        check(&DmBroadcastRefreshDeviceinfoCommand::default(), dm, "broadcast_refresh_deviceinfo", json!({}));
         check(
-            &DmSetUpdateModeCommand { dm_update_mode: true, dm_update_roam_permission: Some(false) },
+            &DmCheckNewVersionCommand::default(),
+            dm,
+            "check_new_version",
+            json!({}),
+        );
+        check(
+            &DmBroadcastCheckNewVersionCommand::default(),
+            dm,
+            "broadcast_check_new_version",
+            json!({}),
+        );
+        check(
+            &DmConfirmDownloadCommand::default(),
+            dm,
+            "confirm_download",
+            json!({}),
+        );
+        check(
+            &DmBroadcastConfirmDownloadCommand::default(),
+            dm,
+            "broadcast_confirm_download",
+            json!({}),
+        );
+        check(
+            &DmCancelDownloadCommand::default(),
+            dm,
+            "cancel_download",
+            json!({}),
+        );
+        check(
+            &DmBroadcastRefreshDeviceinfoCommand::default(),
+            dm,
+            "broadcast_refresh_deviceinfo",
+            json!({}),
+        );
+        check(
+            &DmSetUpdateModeCommand {
+                dm_update_mode: true,
+                dm_update_roam_permission: Some(false),
+            },
             dm,
             "set_update_mode",
             json!({"dm_update_mode": "1", "dm_update_roam_permission": "0"}),
         );
         check(
-            &DmSetUpdateModeCommand { dm_update_mode: false, dm_update_roam_permission: None },
+            &DmSetUpdateModeCommand {
+                dm_update_mode: false,
+                dm_update_roam_permission: None,
+            },
             dm,
             "set_update_mode",
             json!({"dm_update_mode": "0"}),

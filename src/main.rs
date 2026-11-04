@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use clap::{error::ErrorKind, Parser};
+use clap::{Parser, error::ErrorKind};
 
 mod cli;
 
@@ -9,7 +9,10 @@ async fn main() -> ExitCode {
     let cli = match cli::args::Cli::try_parse() {
         Ok(cli) => cli,
         Err(err) => {
-            let code = if matches!(err.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) {
+            let code = if matches!(
+                err.kind(),
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+            ) {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE

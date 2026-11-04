@@ -15,8 +15,8 @@ pub mod g5ts;
 pub mod mf289f;
 
 pub(crate) fn normalize_router_url(url: &str) -> Result<String> {
-    let mut target = reqwest::Url::parse(url)
-        .with_context(|| format!("Invalid router URL: {url}"))?;
+    let mut target =
+        reqwest::Url::parse(url).with_context(|| format!("Invalid router URL: {url}"))?;
 
     if target.cannot_be_a_base() {
         bail!("Router URL must be an absolute base URL: {url}");
@@ -34,22 +34,18 @@ pub(crate) fn normalize_router_url(url: &str) -> Result<String> {
     Ok(target.into())
 }
 
-#[derive(serde::Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ConnectionMode {
+    #[default]
     #[serde(rename = "auto_dial")]
     Auto,
     #[serde(rename = "manual_dial")]
     Manual,
 }
 
-impl Default for ConnectionMode {
-    fn default() -> Self {
-        ConnectionMode::Auto
-    }
-}
-
-#[derive(serde::Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BearerPreference {
+    #[default]
     #[serde(rename = "NETWORK_auto")]
     Auto,
     /// Prefer 4G+5G automatic selection (G5TS).
@@ -67,12 +63,6 @@ pub enum BearerPreference {
     OnlyGsm,
     #[serde(rename = "Only_WCDMA")]
     OnlyWcdma,
-}
-
-impl Default for BearerPreference {
-    fn default() -> Self {
-        BearerPreference::Auto
-    }
 }
 
 // --- APN types ---
@@ -275,11 +265,7 @@ pub trait RouterClient {
     async fn get_version(&self) -> Result<(String, String)>;
 
     /// Set connection mode (auto/manual) and roaming.
-    async fn set_connection_mode(
-        &self,
-        connection_mode: ConnectionMode,
-        roam: bool,
-    ) -> Result<()>;
+    async fn set_connection_mode(&self, connection_mode: ConnectionMode, roam: bool) -> Result<()>;
 
     /// Set network bearer preference.
     ///
@@ -403,4 +389,3 @@ pub trait RouterClient {
         bail!("get_connected_devices is not supported on this model")
     }
 }
-

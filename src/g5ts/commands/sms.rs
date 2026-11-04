@@ -54,7 +54,10 @@ pub struct GetSmsStatusReportsCommand {
 
 impl Default for GetSmsStatusReportsCommand {
     fn default() -> Self {
-        Self { page: 0, data_per_page: 500 }
+        Self {
+            page: 0,
+            data_per_page: 500,
+        }
     }
 }
 ubus_command!(GetSmsStatusReportsCommand => "zwrt_wms", "zwrt_wms_get_status_rpt_data");

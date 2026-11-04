@@ -1,9 +1,9 @@
 //! `g5ts system <action>`: TR-069, Wi-Fi sleep schedule, thermal policy, NFC, apps,
 //! sales registration and usage statistics.
 
+use crate::cli::client::Client;
 use anyhow::{Result, bail};
 use clap::Subcommand;
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::system::AcsSettings;
 
 use crate::cli::args::SwitchState;
@@ -165,7 +165,12 @@ pub async fn run(client: &mut Client, cmd: Cmd) -> Result<()> {
             client.set_tr069_acs(&s).await?;
             ok()
         }
-        Cmd::Sleep { enable, wakeup, sleep, pretty } => {
+        Cmd::Sleep {
+            enable,
+            wakeup,
+            sleep,
+            pretty,
+        } => {
             let current = client.sleep_parameters().await?;
             if enable.is_none() && wakeup.is_none() && sleep.is_none() {
                 return print_json(&current, pretty);

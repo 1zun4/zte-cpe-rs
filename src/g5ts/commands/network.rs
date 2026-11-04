@@ -67,11 +67,18 @@ pub struct NwinfoSetSaBandlockCommand {
 
 impl NwinfoSetSaBandlockCommand {
     pub fn sa(bands: String) -> Self {
-        Self { nr5g_sa_band_lock: Some(bands), ..Default::default() }
+        Self {
+            nr5g_sa_band_lock: Some(bands),
+            ..Default::default()
+        }
     }
 
     pub fn nsa(bands: String) -> Self {
-        Self { nr5g_band: Some(bands), nr5g_type: Some("1"), ..Default::default() }
+        Self {
+            nr5g_band: Some(bands),
+            nr5g_type: Some("1"),
+            ..Default::default()
+        }
     }
 }
 ubus_command!(NwinfoSetSaBandlockCommand => "zte_nwinfo_api", "nwinfo_set_sa_bandlock");
@@ -142,7 +149,10 @@ pub struct NwinfoGetDetectRecordsCommand {
 
 impl Default for NwinfoGetDetectRecordsCommand {
     fn default() -> Self {
-        Self { config: "zte_nwinfo", section_type: "detect_quality_recorder" }
+        Self {
+            config: "zte_nwinfo",
+            section_type: "detect_quality_recorder",
+        }
     }
 }
 ubus_command!(NwinfoGetDetectRecordsCommand => "uci", "get");
@@ -162,18 +172,53 @@ mod tests {
     #[test]
     fn commands() {
         let nw = "zte_nwinfo_api";
-        check(SetNetSelectCommand { net_select: "Only_5G" }, nw, "nwinfo_set_netselect", json!({"net_select": "Only_5G"}));
-        check(GetNetInfoCommand::default(), nw, "nwinfo_get_netinfo", json!({}));
-        check(NwinfoManualScanCommand::default(), nw, "nwinfo_manual_scan", json!({}));
-        check(NwinfoMNetselectStatusCommand::default(), nw, "nwinfo_m_netselect_status", json!({}));
-        check(NwinfoMNetselectContentsCommand::default(), nw, "nwinfo_m_netselect_contents", json!({}));
         check(
-            NwinfoManualRegisterCommand { m_mcc_mnc: "26201".into(), m_rat: "7".into() },
+            SetNetSelectCommand {
+                net_select: "Only_5G",
+            },
+            nw,
+            "nwinfo_set_netselect",
+            json!({"net_select": "Only_5G"}),
+        );
+        check(
+            GetNetInfoCommand::default(),
+            nw,
+            "nwinfo_get_netinfo",
+            json!({}),
+        );
+        check(
+            NwinfoManualScanCommand::default(),
+            nw,
+            "nwinfo_manual_scan",
+            json!({}),
+        );
+        check(
+            NwinfoMNetselectStatusCommand::default(),
+            nw,
+            "nwinfo_m_netselect_status",
+            json!({}),
+        );
+        check(
+            NwinfoMNetselectContentsCommand::default(),
+            nw,
+            "nwinfo_m_netselect_contents",
+            json!({}),
+        );
+        check(
+            NwinfoManualRegisterCommand {
+                m_mcc_mnc: "26201".into(),
+                m_rat: "7".into(),
+            },
             nw,
             "nwinfo_manual_register",
             json!({"m_mcc_mnc": "26201", "m_rat": "7"}),
         );
-        check(NwinfoMNetselectResultCommand::default(), nw, "nwinfo_m_netselect_result", json!({}));
+        check(
+            NwinfoMNetselectResultCommand::default(),
+            nw,
+            "nwinfo_m_netselect_result",
+            json!({}),
+        );
         check(
             NwinfoLockNrCellCommand {
                 lock_nr_pci: "897".into(),
@@ -197,21 +242,45 @@ mod tests {
             json!({"nr5g_band": "3,78", "nr5g_type": "1"}),
         );
         check(
-            NwinfoSetLteExtBandCommand { lte_band: "1,3,7".into() },
+            NwinfoSetLteExtBandCommand {
+                lte_band: "1,3,7".into(),
+            },
             nw,
             "nwinfo_set_lte_ext_band",
             json!({"lte_band": "1,3,7"}),
         );
-        check(NwinfoResetBandCellSettingCommand::default(), nw, "nwinfo_reset_band_cell_setting", json!({}));
         check(
-            NwinfoSetExternalAntCommand { ant_ext_inter_state: "internal" },
+            NwinfoResetBandCellSettingCommand::default(),
+            nw,
+            "nwinfo_reset_band_cell_setting",
+            json!({}),
+        );
+        check(
+            NwinfoSetExternalAntCommand {
+                ant_ext_inter_state: "internal",
+            },
             nw,
             "nwinfo_set_external_ant",
             json!({"ant_ext_inter_state": "internal"}),
         );
-        check(NwinfoStartDetectSignalQualityCommand::default(), nw, "nwinfo_start_detect_signal_quality", json!({}));
-        check(NwinfoEndDetectSignalQualityCommand::default(), nw, "nwinfo_end_detect_signal_quality", json!({}));
-        check(NwinfoGetProgressAndQualityCommand::default(), nw, "nwinfo_get_progress_and_quality", json!({}));
+        check(
+            NwinfoStartDetectSignalQualityCommand::default(),
+            nw,
+            "nwinfo_start_detect_signal_quality",
+            json!({}),
+        );
+        check(
+            NwinfoEndDetectSignalQualityCommand::default(),
+            nw,
+            "nwinfo_end_detect_signal_quality",
+            json!({}),
+        );
+        check(
+            NwinfoGetProgressAndQualityCommand::default(),
+            nw,
+            "nwinfo_get_progress_and_quality",
+            json!({}),
+        );
         check(
             NwinfoAddItemSignalQualityCommand {
                 location: "Kitchen".into(),
@@ -223,13 +292,18 @@ mod tests {
             json!({"location": "Kitchen", "quality": "3", "date": "1760000000000"}),
         );
         check(
-            NwinfoModifyItemSignalQualityCommand { section_id: vec!["cfg01".into()], location: "Attic".into() },
+            NwinfoModifyItemSignalQualityCommand {
+                section_id: vec!["cfg01".into()],
+                location: "Attic".into(),
+            },
             nw,
             "nwinfo_modify_item_signal_quality",
             json!({"section_id": ["cfg01"], "location": "Attic"}),
         );
         check(
-            NwinfoDeleteItemSignalQualityCommand { section_id: vec!["cfg01".into()] },
+            NwinfoDeleteItemSignalQualityCommand {
+                section_id: vec!["cfg01".into()],
+            },
             nw,
             "nwinfo_delete_item_signal_quality",
             json!({"section_id": ["cfg01"]}),

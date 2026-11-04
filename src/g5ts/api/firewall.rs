@@ -364,16 +364,20 @@ impl G5tsClient {
     }
 
     pub async fn firewall_delete_port_forwards(&self, sections: &[String]) -> Result<()> {
-        self.send(&RouterSetPortforwardCommand::Delete { section_id: sections.to_vec() })
-            .await
-            .context("Failed to delete port forwarding rules")?;
+        self.send(&RouterSetPortforwardCommand::Delete {
+            section_id: sections.to_vec(),
+        })
+        .await
+        .context("Failed to delete port forwarding rules")?;
         Ok(())
     }
 
     pub async fn firewall_set_port_forwarding(&self, enabled: bool) -> Result<()> {
-        self.send(&RouterSetPortforwardSwitchCommand { portforward_enable: enabled })
-            .await
-            .context("Failed to switch port forwarding")?;
+        self.send(&RouterSetPortforwardSwitchCommand {
+            portforward_enable: enabled,
+        })
+        .await
+        .context("Failed to switch port forwarding")?;
         Ok(())
     }
 
@@ -392,16 +396,20 @@ impl G5tsClient {
     }
 
     pub async fn firewall_delete_port_mappings(&self, sections: &[String]) -> Result<()> {
-        self.send(&RouterSetPortmappingCommand::Delete { section_id: sections.to_vec() })
-            .await
-            .context("Failed to delete port mapping rules")?;
+        self.send(&RouterSetPortmappingCommand::Delete {
+            section_id: sections.to_vec(),
+        })
+        .await
+        .context("Failed to delete port mapping rules")?;
         Ok(())
     }
 
     pub async fn firewall_set_port_mapping(&self, enabled: bool) -> Result<()> {
-        self.send(&RouterSetPortmappingSwitchCommand { portmapping_enable: enabled })
-            .await
-            .context("Failed to switch port mapping")?;
+        self.send(&RouterSetPortmappingSwitchCommand {
+            portmapping_enable: enabled,
+        })
+        .await
+        .context("Failed to switch port mapping")?;
         Ok(())
     }
 
@@ -431,15 +439,21 @@ impl G5tsClient {
     }
 
     pub async fn firewall_delete_port_filters(&self, sections: &[String]) -> Result<()> {
-        self.send(&RouterSetMacipportFilterCommand::Delete { section_id: sections.to_vec() })
-            .await
-            .context("Failed to delete filter rules")?;
+        self.send(&RouterSetMacipportFilterCommand::Delete {
+            section_id: sections.to_vec(),
+        })
+        .await
+        .context("Failed to delete filter rules")?;
         Ok(())
     }
 
     /// Switch the MAC/IP/port filter. `default_accept` is the policy for
     /// traffic no rule matches.
-    pub async fn firewall_set_port_filter(&self, enabled: bool, default_accept: bool) -> Result<()> {
+    pub async fn firewall_set_port_filter(
+        &self,
+        enabled: bool,
+        default_accept: bool,
+    ) -> Result<()> {
         self.send(&RouterSetMacipportFilterSwitchCommand {
             macipport_filter_enable: enabled,
             default_firewall_policy: if default_accept { "ACCEPT" } else { "DROP" }.to_string(),
@@ -461,9 +475,11 @@ impl G5tsClient {
     }
 
     pub async fn firewall_delete_domain_filters(&self, sections: &[String]) -> Result<()> {
-        self.send(&RouterSetDomainFilterCommand::Delete { section_id: sections.to_vec() })
-            .await
-            .context("Failed to delete URL filters")?;
+        self.send(&RouterSetDomainFilterCommand::Delete {
+            section_id: sections.to_vec(),
+        })
+        .await
+        .context("Failed to delete URL filters")?;
         Ok(())
     }
 
@@ -475,9 +491,11 @@ impl G5tsClient {
     }
 
     pub async fn firewall_set_sip_alg(&self, enabled: bool) -> Result<()> {
-        self.send(&RouterSetAlgSwitchCommand { alg_sip_enable: enabled })
-            .await
-            .context("Failed to switch SIP ALG")?;
+        self.send(&RouterSetAlgSwitchCommand {
+            alg_sip_enable: enabled,
+        })
+        .await
+        .context("Failed to switch SIP ALG")?;
         Ok(())
     }
 
@@ -493,16 +511,21 @@ impl G5tsClient {
     }
 
     pub async fn firewall_set_dmz(&self, ip: Option<&str>) -> Result<()> {
-        self.send(&SetDmzCommand { dmz_enable: ip.is_some() as i32, dmz_ip: ip.map(str::to_string) })
-            .await
-            .context("Failed to set DMZ")?;
+        self.send(&SetDmzCommand {
+            dmz_enable: ip.is_some() as i32,
+            dmz_ip: ip.map(str::to_string),
+        })
+        .await
+        .context("Failed to set DMZ")?;
         Ok(())
     }
 
     pub async fn firewall_set_upnp(&self, enabled: bool) -> Result<()> {
-        self.send(&SetUpnpCommand { enable_upnp: enabled as i32 })
-            .await
-            .context("Failed to switch UPnP")?;
+        self.send(&SetUpnpCommand {
+            enable_upnp: enabled as i32,
+        })
+        .await
+        .context("Failed to switch UPnP")?;
         Ok(())
     }
 
@@ -513,9 +536,11 @@ impl G5tsClient {
     }
 
     pub async fn firewall_set_guest_isolation(&self, restrict: bool) -> Result<()> {
-        self.send(&RouterSetWifiIsolateCommand { guest_access_restrict_enable: restrict })
-            .await
-            .context("Failed to set guest isolation")?;
+        self.send(&RouterSetWifiIsolateCommand {
+            guest_access_restrict_enable: restrict,
+        })
+        .await
+        .context("Failed to set guest isolation")?;
         Ok(())
     }
 }
@@ -548,7 +573,8 @@ mod tests {
         assert_eq!(f.dmz_enable, Some(false));
         assert_eq!(f.extra["other"], "x");
 
-        let u: UpnpConfig = serde_json::from_value(json!({"enabled": "1", "enable_upnp": "0"})).unwrap();
+        let u: UpnpConfig =
+            serde_json::from_value(json!({"enabled": "1", "enable_upnp": "0"})).unwrap();
         assert!(!u.is_on());
     }
 
@@ -577,7 +603,8 @@ mod tests {
         assert!(f.src_ip.is_empty());
 
         let d: DomainFilterRule =
-            serde_json::from_value(json!({"fqdn": "example.com", "target": "DROP", "enable": "1"})).unwrap();
+            serde_json::from_value(json!({"fqdn": "example.com", "target": "DROP", "enable": "1"}))
+                .unwrap();
         assert!(d.is_url_filter());
         let d: DomainFilterRule = serde_json::from_value(
             json!({"fqdn": "example.com", "target": "DROP", "mac": "AA:BB:CC:DD:EE:FF"}),

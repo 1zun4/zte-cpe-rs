@@ -1,5 +1,5 @@
-use crate::g5ts::{G5tsClient, g5ts_password_hash};
 use crate::RouterClient;
+use crate::g5ts::{G5tsClient, g5ts_password_hash};
 
 #[tokio::test]
 async fn test_g5ts_password_hash() {
@@ -37,8 +37,10 @@ async fn test_g5ts_unsupported_set_dns() {
     let client = G5tsClient::new("https://192.168.0.1").unwrap();
     let result = client.set_dns(None).await;
     assert!(result.is_err());
-    assert!(result
-        .unwrap_err()
-        .to_string()
-        .contains("not directly supported"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("not directly supported")
+    );
 }

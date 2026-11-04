@@ -1,7 +1,7 @@
+use crate::cli::client::Client;
 use anyhow::{Result, bail};
 use clap::{Subcommand, ValueEnum};
 use serde_json::{Map, Value};
-use crate::cli::client::Client;
 use zte_cpe_rs::g5ts::commands::WlanStaConnectCommand;
 use zte_cpe_rs::g5ts::wlan::{
     WlanApSettings, WlanCoverage, WlanInitialSettings, WlanMacFilterMode, WlanRadioSettings,

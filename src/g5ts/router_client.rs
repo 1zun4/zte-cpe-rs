@@ -6,13 +6,13 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 
 use crate::bands::LteBand;
-use crate::g5ts::commands;
 use crate::g5ts::G5tsClient;
 use crate::g5ts::apn::{ApnEntry, ManualApn};
+use crate::g5ts::commands;
 use crate::g5ts::lan::WanMtu;
 use crate::{
-    ApnAuthMode, ApnProfile, BearerPreference, ConnectionMode, DhcpSettings, MtuSettings,
-    PdpType, RouterClient, SmsCapacity, SmsFilter, SmsMessage, SmsSettings,
+    ApnAuthMode, ApnProfile, BearerPreference, ConnectionMode, DhcpSettings, MtuSettings, PdpType,
+    RouterClient, SmsCapacity, SmsFilter, SmsMessage, SmsSettings,
 };
 
 pub(crate) fn net_select_value(preference: BearerPreference) -> Result<&'static str> {
@@ -109,8 +109,12 @@ impl RouterClient for G5tsClient {
             .await
             .context("Failed to get version info")?;
         Ok((
-            str_field(&values, "hardware_version").unwrap_or_default().to_string(),
-            str_field(&values, "wa_inner_version").unwrap_or_default().to_string(),
+            str_field(&values, "hardware_version")
+                .unwrap_or_default()
+                .to_string(),
+            str_field(&values, "wa_inner_version")
+                .unwrap_or_default()
+                .to_string(),
         ))
     }
 
@@ -128,14 +132,19 @@ impl RouterClient for G5tsClient {
         Ok(())
     }
 
-    async fn set_network_bearer_preference(&self, bearer_preference: BearerPreference) -> Result<()> {
+    async fn set_network_bearer_preference(
+        &self,
+        bearer_preference: BearerPreference,
+    ) -> Result<()> {
         self.set_bearer_preference(bearer_preference).await
     }
 
     async fn set_upnp(&self, enabled: bool) -> Result<()> {
-        self.send(&commands::SetUpnpCommand { enable_upnp: enabled as i32 })
-            .await
-            .context("Failed to set UPnP")?;
+        self.send(&commands::SetUpnpCommand {
+            enable_upnp: enabled as i32,
+        })
+        .await
+        .context("Failed to set UPnP")?;
         Ok(())
     }
 
@@ -154,7 +163,9 @@ impl RouterClient for G5tsClient {
     }
 
     async fn set_dns(&self, _manual: Option<[String; 2]>) -> Result<()> {
-        bail!("set_dns is not directly supported on G5TS (DNS is managed by the connection profile)")
+        bail!(
+            "set_dns is not directly supported on G5TS (DNS is managed by the connection profile)"
+        )
     }
 
     async fn get_status(&self) -> Result<Value> {
@@ -190,14 +201,21 @@ impl RouterClient for G5tsClient {
     }
 
     async fn set_apn_mode(&self, manual: bool) -> Result<()> {
-        self.send(&commands::SetApnModeCommand { apn_mode: manual as i32 })
-            .await
-            .context("Failed to set APN mode")?;
+        self.send(&commands::SetApnModeCommand {
+            apn_mode: manual as i32,
+        })
+        .await
+        .context("Failed to set APN mode")?;
         Ok(())
     }
 
     async fn get_apn_profiles(&self) -> Result<Vec<ApnProfile>> {
-        Ok(self.manual_apns().await?.into_iter().map(apn_profile).collect())
+        Ok(self
+            .manual_apns()
+            .await?
+            .into_iter()
+            .map(apn_profile)
+            .collect())
     }
 
     async fn set_apn_profile(&self, profile: &ApnProfile) -> Result<()> {
@@ -205,13 +223,16 @@ impl RouterClient for G5tsClient {
             .profile_id
             .as_deref()
             .ok_or_else(|| anyhow!("profile_id is required for modifying an APN profile"))?;
-        self.modify_manual_apn(profile_id, &manual_apn(profile)?).await
+        self.modify_manual_apn(profile_id, &manual_apn(profile)?)
+            .await
     }
 
     async fn enable_apn_profile(&self, profile_id: &str) -> Result<()> {
-        self.send(&commands::EnableManuApnCommand { profile_id: profile_id.to_string() })
-            .await
-            .context("Failed to enable APN profile")?;
+        self.send(&commands::EnableManuApnCommand {
+            profile_id: profile_id.to_string(),
+        })
+        .await
+        .context("Failed to enable APN profile")?;
         Ok(())
     }
 
@@ -236,11 +257,18 @@ impl RouterClient for G5tsClient {
 
     async fn get_mtu_settings(&self) -> Result<MtuSettings> {
         let v = self.lan_wan_mtu().await?;
-        Ok(MtuSettings { mtu: v.mtu, mss: v.mss })
+        Ok(MtuSettings {
+            mtu: v.mtu,
+            mss: v.mss,
+        })
     }
 
     async fn set_mtu_settings(&self, settings: &MtuSettings) -> Result<()> {
-        self.lan_set_wan_mtu(WanMtu { mtu: settings.mtu, mss: settings.mss }).await
+        self.lan_set_wan_mtu(WanMtu {
+            mtu: settings.mtu,
+            mss: settings.mss,
+        })
+        .await
     }
 
     async fn get_sms_settings(&self) -> Result<SmsSettings> {

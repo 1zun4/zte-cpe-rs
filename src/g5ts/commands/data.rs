@@ -12,7 +12,10 @@ pub struct GetWwanIfaceCommand {
 
 impl Default for GetWwanIfaceCommand {
     fn default() -> Self {
-        Self { source_module: RPC_MODULE_NAME, cid: 1 }
+        Self {
+            source_module: RPC_MODULE_NAME,
+            cid: 1,
+        }
     }
 }
 ubus_command!(GetWwanIfaceCommand => "zwrt_data", "get_wwaniface");
@@ -54,7 +57,11 @@ pub struct GetWwandstCommand {
 
 impl Default for GetWwandstCommand {
     fn default() -> Self {
-        Self { source_module: RPC_MODULE_NAME, cid: 1, stats_type: 2 }
+        Self {
+            source_module: RPC_MODULE_NAME,
+            cid: 1,
+            stats_type: 2,
+        }
     }
 }
 ubus_command!(GetWwandstCommand => "zwrt_data", "get_wwandst");
@@ -67,7 +74,10 @@ pub struct GetWwandstMonthlimitCommand {
 
 impl Default for GetWwandstMonthlimitCommand {
     fn default() -> Self {
-        Self { source_module: RPC_MODULE_NAME, cid: 1 }
+        Self {
+            source_module: RPC_MODULE_NAME,
+            cid: 1,
+        }
     }
 }
 ubus_command!(GetWwandstMonthlimitCommand => "zwrt_data", "get_wwandst_monthlimit");
@@ -110,7 +120,10 @@ pub struct GetWwandstCleardayCommand {
 
 impl Default for GetWwandstCleardayCommand {
     fn default() -> Self {
-        Self { source_module: RPC_MODULE_NAME, cid: 1 }
+        Self {
+            source_module: RPC_MODULE_NAME,
+            cid: 1,
+        }
     }
 }
 ubus_command!(GetWwandstCleardayCommand => "zwrt_data", "get_wwandst_clearday");
@@ -126,7 +139,12 @@ pub struct SetWwandstCleardayCommand {
 
 impl Default for SetWwandstCleardayCommand {
     fn default() -> Self {
-        Self { source_module: RPC_MODULE_NAME, cid: 1, enable: 0, clearday: 1 }
+        Self {
+            source_module: RPC_MODULE_NAME,
+            cid: 1,
+            enable: 0,
+            clearday: 1,
+        }
     }
 }
 ubus_command!(SetWwandstCleardayCommand => "zwrt_data", "set_wwandst_clearday");
@@ -156,18 +174,33 @@ mod tests {
 
     #[test]
     fn commands() {
-        check(GetWwanIfaceCommand::default(), "get_wwaniface", json!({"source_module": "web", "cid": 1}));
         check(
-            SetWwanIfaceCommand { connect_mode: Some(1), roam_enable: Some(0), ..Default::default() },
+            GetWwanIfaceCommand::default(),
+            "get_wwaniface",
+            json!({"source_module": "web", "cid": 1}),
+        );
+        check(
+            SetWwanIfaceCommand {
+                connect_mode: Some(1),
+                roam_enable: Some(0),
+                ..Default::default()
+            },
             "set_wwaniface",
             json!({"source_module": "web", "cid": 1, "connect_mode": 1, "roam_enable": 0}),
         );
         check(
-            SetWwanIfaceCommand { enable: Some(1), ..Default::default() },
+            SetWwanIfaceCommand {
+                enable: Some(1),
+                ..Default::default()
+            },
             "set_wwaniface",
             json!({"source_module": "web", "cid": 1, "enable": 1}),
         );
-        check(GetWwandstCommand::default(), "get_wwandst", json!({"source_module": "web", "cid": 1, "type": 2}));
+        check(
+            GetWwandstCommand::default(),
+            "get_wwandst",
+            json!({"source_module": "web", "cid": 1, "type": 2}),
+        );
         check(
             GetWwandstMonthlimitCommand::default(),
             "get_wwandst_monthlimit",
@@ -195,7 +228,11 @@ mod tests {
             json!({"source_module": "web", "cid": 1}),
         );
         check(
-            SetWwandstCleardayCommand { enable: 1, clearday: 15, ..Default::default() },
+            SetWwandstCleardayCommand {
+                enable: 1,
+                clearday: 15,
+                ..Default::default()
+            },
             "set_wwandst_clearday",
             json!({"source_module": "web", "cid": 1, "enable": 1, "clearday": 15}),
         );
