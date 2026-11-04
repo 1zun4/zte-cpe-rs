@@ -8,6 +8,7 @@ license = "GPL-3.0"
 repository = "https://github.com/1zun4/zte-cpe-rs/"
 readme = "README.md"
 categories = ["api-bindings"]
+exclude = ["data/"]
 keywords = ["router", "zte", "api", "mf289f", "g5ts"]
 
 [[bin]]
