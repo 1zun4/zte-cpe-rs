@@ -2,7 +2,7 @@
 name = "zte-cpe-rs"
 description = "Control ZTE MF289F and G5TS LTE/5G CPE using Rust"
 authors = ["Izuna <izuna.seikatsu@ccbluex.net>"]
-version = "1.0.0"
+version = "2.0.0"
 edition = "2024"
 license = "GPL-3.0"
 repository = "https://github.com/1zun4/zte-cpe-rs/"

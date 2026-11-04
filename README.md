@@ -69,7 +69,7 @@ Or add this to your `Cargo.toml` to use the library:
 
 ```toml
 [dependencies]
-zte-cpe-rs = "1.0.0"
+zte-cpe-rs = "2.0.0"
 ```
 
 ## Usage
