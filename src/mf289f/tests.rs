@@ -33,6 +33,18 @@ async fn test_mf289f_ad_hash() {
 async fn test_select_lte_band_all() {
     let bitmask = select_lte_band(None).await;
     assert_eq!(bitmask, ALL_LTE_BANDS);
+
+    let every_band = HashSet::from([
+        LteBand::Band1,
+        LteBand::Band3,
+        LteBand::Band7,
+        LteBand::Band8,
+        LteBand::Band20,
+        LteBand::Band28,
+        LteBand::Band32,
+        LteBand::Band38,
+    ]);
+    assert_eq!(select_lte_band(Some(every_band)).await, ALL_LTE_BANDS);
 }
 
 #[tokio::test]

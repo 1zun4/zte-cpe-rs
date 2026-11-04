@@ -21,7 +21,7 @@ pub enum LteBand {
 }
 
 // Predefined bitmask representing all supported LTE bands
-pub const ALL_LTE_BANDS: &str = "0x20080800C5";
+pub const ALL_LTE_BANDS: &str = "0x20880800C5";
 
 // Convert the selected bands to a hexadecimal bitmask
 fn calculate_bitmask(selected_bands: HashSet<LteBand>) -> String {
