@@ -20,98 +20,152 @@
 //! 3. Login: `["00...0", "zwrt_web", "web_login", {"password": "<hash>"}]`
 //!    → `{"result": 0, "ubus_rpc_session": "<32hex>", "timeout": 300}`
 //! 4. Use returned session token for all subsequent calls.
+//!
+//! ### Encryption
+//! After login the client exchanges an AES-256-GCM key with the router
+//! (`web_crt_get` + `web_http_enstr_set`). Sensitive fields (SMS bodies and
+//! numbers, passwords, Wi-Fi keys, IMSI, …) are encrypted with that key.
+//!
+//! ## API layout
+//! Feature groups live in their own modules ([`sms`], [`network`], [`wlan`], …)
+//! as `impl G5tsClient` blocks with their response types. The request structs
+//! are in [`commands`].
 
 #[cfg(test)]
 mod tests;
 
-pub mod commands;
 mod aes;
+pub mod api;
+pub mod commands;
+mod router_client;
+pub(crate) mod serde_util;
 
-use aes::{decrypt_base64, encrypt_base64};
+pub use api::*;
 
-use std::collections::HashSet;
+use std::sync::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use reqwest::header::{CONTENT_TYPE, REFERER};
-use rsa::pkcs8::DecodePublicKey;
+use reqwest::header::{CONTENT_TYPE, COOKIE, REFERER, SET_COOKIE};
 use rsa::Pkcs1v15Encrypt;
+use rsa::pkcs8::DecodePublicKey;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::bands::LteBand;
-use crate::{
-    ApnAuthMode, ApnProfile, BearerPreference, ConnectionMode, DhcpSettings, MtuSettings,
-    PdpType, RouterClient, SmsSettings, normalize_router_url,
-};
+use crate::normalize_router_url;
 use commands::UbusCommand;
 
-const NULL_SESSION: &str = "00000000000000000000000000000000";
+pub(crate) const NULL_SESSION: &str = "00000000000000000000000000000000";
 
+/// Module name the web UI sends as `source_module` / `moduleName`.
+pub(crate) const RPC_MODULE_NAME: &str = "web";
 
-fn gt5s_net_select_value(preference: BearerPreference) -> Result<&'static str> {
-    match preference {
-        // Keep legacy `Auto` behavior aligned with current GT5S UI default.
-        BearerPreference::Auto | BearerPreference::LteAndNr5g => Ok("4G_AND_5G"),
-        BearerPreference::Nr5gNsa => Ok("LTE_AND_5G"),
-        BearerPreference::OnlyNr5g => Ok("Only_5G"),
-        BearerPreference::OnlyLte => Ok("Only_LTE"),
-        BearerPreference::OnlyGsm | BearerPreference::OnlyWcdma => {
-            bail!("GSM/WCDMA-only bearer preferences are not supported on GT5S")
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UbusError {
+    /// Non-zero ubus status code in `result[0]`.
+    Status { code: i64, object: String, method: String },
+    /// JSON-RPC level error (e.g. object not found, access denied).
+    Rpc { code: i64, message: String, object: String, method: String },
+}
+
+impl UbusError {
+    /// `true` if the router rejected the session (expired or replaced by another login).
+    pub fn is_access_denied(&self) -> bool {
+        matches!(self, UbusError::Rpc { code: -32002, .. })
+    }
+
+    /// `true` if the ubus object or method does not exist on this firmware.
+    pub fn is_not_found(&self) -> bool {
+        matches!(
+            self,
+            UbusError::Rpc { code: -32000 | -32601, .. } | UbusError::Status { code: 3 | 4, .. }
+        )
+    }
+}
+
+fn ubus_status_name(code: i64) -> &'static str {
+    match code {
+        1 => "invalid command",
+        2 => "invalid argument",
+        3 => "method not found",
+        4 => "not found",
+        5 => "no data",
+        6 => "permission denied",
+        7 => "timeout",
+        8 => "not supported",
+        9 => "unknown error",
+        10 => "connection failed",
+        _ => "error",
+    }
+}
+
+impl std::fmt::Display for UbusError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            UbusError::Status { code, object, method } => write!(
+                f,
+                "ubus {object}.{method} failed: {} (code {code})",
+                ubus_status_name(*code)
+            ),
+            UbusError::Rpc { code, message, object, method } => {
+                write!(f, "ubus {object}.{method} failed: {message} (code {code})")
+            }
         }
     }
 }
 
-/// A single ubus JSON-RPC request.
+impl std::error::Error for UbusError {}
+
 #[derive(Serialize)]
-struct UbusRequest {
+struct UbusRequest<'a> {
     jsonrpc: &'static str,
     id: u64,
     method: &'static str,
-    params: (String, String, String, Value),
+    params: (&'a str, &'a str, &'a str, Value),
 }
 
-/// A single ubus JSON-RPC response.
+#[derive(Deserialize)]
+struct RpcError {
+    code: i64,
+    #[serde(default)]
+    message: String,
+}
+
 #[derive(Deserialize)]
 struct UbusResponse {
-    #[allow(dead_code)]
-    jsonrpc: String,
-    #[allow(dead_code)]
-    id: u64,
-    /// Result can be [code] or [code, data]; we deserialize as raw Value.
+    /// Result is `[code]` or `[code, data]`.
     result: Option<Value>,
+    error: Option<RpcError>,
 }
 
 #[derive(Deserialize)]
 struct LoginInfo {
     zte_web_sault: String,
-    login_fail_num: i64,
-    #[allow(dead_code)]
-    login_fail_lock_lefttime: Option<i64>,
+    #[serde(deserialize_with = "serde_util::opt_i64", default)]
+    login_fail_num: Option<i64>,
 }
 
 #[derive(Deserialize)]
 struct LoginResult {
-    result: i64,
+    #[serde(deserialize_with = "serde_util::opt_i64", default)]
+    result: Option<i64>,
     ubus_rpc_session: Option<String>,
-    #[allow(dead_code)]
-    timeout: Option<i64>,
 }
 
-/// WAN interface status returned by the G5TS.
-#[derive(Deserialize)]
-pub struct WwanIfaceStatus {
-    pub connect_status: String,
-    pub enable: i64,
-    pub connect_mode: Option<i64>,
-    pub roam_enable: Option<i64>,
-    pub ipv4_address: Option<String>,
-    pub ipv6_address: Option<String>,
-    pub ipv4_dns_prefer: Option<String>,
-    pub ipv4_dns_standby: Option<String>,
+#[derive(Default)]
+struct Session {
+    token: Option<String>,
+    aes_key: Option<[u8; 32]>,
+    /// Kept so the client can log in again when the router drops the session.
+    password: Option<String>,
+    /// `webtoken="..."` exactly as set by the router. Plain HTTP paths (logs, backups)
+    /// answer 405 unless the value is sent back with its quotes, which reqwest's cookie
+    /// store strips.
+    web_token: Option<String>,
 }
 
 /// ZTE G5TS Client
@@ -120,16 +174,15 @@ pub struct WwanIfaceStatus {
 pub struct G5tsClient {
     target: String,
     client: reqwest::Client,
-    session: String,
+    session: RwLock<Session>,
     request_id: AtomicU64,
-    /// AES-256-GCM key for encrypting sensitive fields (SMS body, APN password, etc.)
-    aes_key: Option<[u8; 32]>,
+    relogin: tokio::sync::Mutex<()>,
 }
 
 impl G5tsClient {
     pub fn new(url: &str) -> Result<Self> {
         #[allow(unused_mut)]
-        let mut builder = reqwest::ClientBuilder::new().cookie_store(true);
+        let mut builder = reqwest::ClientBuilder::new();
 
         // Accept self-signed certificates when TLS is enabled
         #[cfg(any(feature = "tls-native", feature = "tls-rustls"))]
@@ -143,716 +196,300 @@ impl G5tsClient {
         Ok(G5tsClient {
             target,
             client,
-            session: NULL_SESSION.to_string(),
+            session: RwLock::new(Session::default()),
             request_id: AtomicU64::new(1),
-            aes_key: None,
+            relogin: tokio::sync::Mutex::new(()),
         })
     }
 
-    /// Get the current WAN connection status.
-    pub async fn get_connection_status(&self) -> Result<WwanIfaceStatus> {
-        let resp = self
-            .send_command(&commands::GetWwanIfaceCommand::default())
-            .await
-            .context("Failed to get connection status")?;
-        serde_json::from_value(resp).context("Failed to parse connection status")
+    pub fn is_logged_in(&self) -> bool {
+        self.session.read().unwrap().token.is_some()
     }
 
-    /// Get login info including the salt and remaining login attempts.
-    async fn get_login_info(&self) -> Result<LoginInfo> {
-        let resp = self
-            .send_command_with_session(
-                NULL_SESSION,
-                &commands::LoginInfoCommand::default(),
-            )
+    /// `true` if the AES key exchange succeeded (needed for SMS, passwords, keys).
+    pub fn has_encryption(&self) -> bool {
+        self.session.read().unwrap().aes_key.is_some()
+    }
+
+    fn token(&self) -> String {
+        self.session
+            .read()
+            .unwrap()
+            .token
+            .clone()
+            .unwrap_or_else(|| NULL_SESSION.to_string())
+    }
+
+    fn aes_key(&self) -> Result<[u8; 32]> {
+        self.session.read().unwrap().aes_key.ok_or_else(|| {
+            anyhow!("encryption not established with the router (key exchange failed or not logged in)")
+        })
+    }
+
+    pub(crate) fn encrypt(&self, plaintext: &str) -> Result<String> {
+        aes::encrypt_base64(&self.aes_key()?, plaintext)
+    }
+
+    pub(crate) fn decrypt(&self, ciphertext: &str) -> Result<String> {
+        if ciphertext.is_empty() {
+            return Ok(String::new());
+        }
+        aes::decrypt_base64(&self.aes_key()?, ciphertext)
+    }
+
+    pub(crate) fn decrypt_lossy(&self, ciphertext: &str) -> String {
+        self.decrypt(ciphertext).unwrap_or_else(|_| ciphertext.to_string())
+    }
+
+    pub(crate) async fn do_login(&self, password: &str) -> Result<()> {
+        let info: LoginInfo = self
+            .call_with_session(NULL_SESSION, &commands::LoginInfoCommand::default())
             .await
             .context("Failed to get login info")?;
-        serde_json::from_value(resp).context("Failed to parse login info")
-    }
 
-    async fn set_wwan_enable(&self, enable: bool) -> Result<()> {
-        let resp = self
-            .send_command(&commands::SetWwanIfaceCommand {
-                enable: Some(if enable { 1 } else { 0 }),
-                ..Default::default()
-            })
+        if info.login_fail_num.is_some_and(|n| n <= 0) {
+            bail!("Account is locked due to too many failed login attempts");
+        }
+
+        let hash = g5ts_password_hash(password, &info.zte_web_sault);
+        let login: LoginResult = self
+            .call_with_session(NULL_SESSION, &commands::LoginCommand { password: hash })
             .await
-            .context("Failed to set WWAN interface")?;
+            .context("Failed to send login request")?;
 
-        if resp.get("enable").is_some() {
-            Ok(())
-        } else {
-            bail!("Unexpected response: {}", resp)
+        match login.result {
+            Some(0) => {
+                let token = login
+                    .ubus_rpc_session
+                    .ok_or_else(|| anyhow!("Login succeeded but no session token returned"))?;
+                {
+                    let mut s = self.session.write().unwrap();
+                    s.token = Some(token);
+                    s.password = Some(password.to_string());
+                }
+                if let Err(e) = self.setup_encryption().await {
+                    log::warn!("encryption setup failed: {e:#}");
+                }
+                Ok(())
+            }
+            Some(3) => bail!("Another user is already logged in"),
+            other => bail!("Login failed (result={:?})", other),
         }
     }
 
-    /// Set G5TS bearer preference including 5G-specific modes.
-    pub async fn set_bearer_preference(&self, preference: BearerPreference) -> Result<()> {
-        let net_select = gt5s_net_select_value(preference)?;
-        self.send_command(&commands::SetNetSelectCommand { net_select })
-            .await
-            .context("Failed to set G5TS bearer preference")?;
-        Ok(())
+    pub(crate) async fn do_logout(&self) -> Result<()> {
+        let result = self.send(&commands::LogoutCommand::default()).await;
+        *self.session.write().unwrap() = Session::default();
+        result.map(|_| ()).context("Failed to logout")
     }
 
-    /// Read a UCI config section via ubus.
-    async fn uci_get(&self, config: &str, section: Option<&str>) -> Result<Value> {
-        self.send_command(&commands::UciGetCommand {
-            config: config.to_string(),
-            section: section.map(|s| s.to_string()),
-        })
-        .await
-    }
-
-    /// Establish AES-GCM encryption key with the router via RSA key exchange.
-    async fn setup_encryption(&mut self) -> Result<()> {
-        // 1. Get RSA public key from router
-        let resp = self
-            .send_command(&commands::GetCertificateCommand::default())
+    /// Exchange an AES-256-GCM key with the router via its RSA public key.
+    ///
+    /// Reuses the existing key after a re-login, so values encrypted earlier stay valid.
+    async fn setup_encryption(&self) -> Result<()> {
+        let cert: commands::CertificateResponse = self
+            .call(&commands::GetCertificateCommand::default())
             .await
             .context("Failed to get RSA certificate")?;
 
-        let pem = resp
-            .get("result")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| anyhow!("Missing RSA certificate in response"))?;
-
         // Router returns PEM without line breaks; extract the base64 body and decode as DER
-        let pem_body = pem
+        let pem_body = cert
+            .result
             .trim()
             .strip_prefix("-----BEGIN PUBLIC KEY-----")
             .and_then(|s| s.strip_suffix("-----END PUBLIC KEY-----"))
             .ok_or_else(|| anyhow!("Unexpected PEM format"))?
-            .trim();
-        let der = BASE64
-            .decode(pem_body)
-            .context("Failed to decode PEM base64")?;
+            .trim()
+            .replace(['\n', '\r'], "");
+        let der = BASE64.decode(pem_body).context("Failed to decode PEM base64")?;
         let pub_key = rsa::RsaPublicKey::from_public_key_der(&der)
             .context("Failed to parse RSA public key DER")?;
 
-        // 2. Generate random 32-byte AES key and RSA-encrypt it (no rng across await)
-        let (aes_key_bytes, encrypted_b64) = {
+        let existing = self.session.read().unwrap().aes_key;
+        let (key, encrypted_b64) = {
             use rand::RngCore;
-            let mut aes_key_bytes = [0u8; 32];
-            rand::thread_rng().fill_bytes(&mut aes_key_bytes);
-            let aes_key_hex: String =
-                aes_key_bytes.iter().map(|b| format!("{:02x}", b)).collect();
-
-            let mut rng = rand::thread_rng();
+            let key = existing.unwrap_or_else(|| {
+                let mut k = [0u8; 32];
+                rand::thread_rng().fill_bytes(&mut k);
+                k
+            });
+            let key_hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
             let encrypted = pub_key
-                .encrypt(&mut rng, Pkcs1v15Encrypt, aes_key_hex.as_bytes())
+                .encrypt(&mut rand::thread_rng(), Pkcs1v15Encrypt, key_hex.as_bytes())
                 .context("Failed to RSA-encrypt AES key")?;
-            (aes_key_bytes, BASE64.encode(&encrypted))
+            (key, BASE64.encode(encrypted))
         };
 
-        // 3. Send encrypted key to router
-        self.send_command(&commands::SetEncryptionKeyCommand {
-            web_enstr: encrypted_b64,
-        })
-        .await
-        .context("Failed to set encryption key")?;
+        self.send(&commands::SetEncryptionKeyCommand { web_enstr: encrypted_b64 })
+            .await
+            .context("Failed to set encryption key")?;
 
-        self.aes_key = Some(aes_key_bytes);
+        self.session.write().unwrap().aes_key = Some(key);
         Ok(())
     }
 
-    /// AES-256-GCM encrypt a plaintext string.
-    /// Returns base64(hex(iv_12) + hex(tag_16) + hex(ciphertext)) matching the JS format.
-
-    /// Send a ubus command using the current session token.
-    pub async fn send_command<T: UbusCommand>(&self, command: &T) -> Result<Value> {
-        self.send_command_with_session(&self.session, command).await
+    pub async fn call<C: UbusCommand, R: DeserializeOwned>(&self, command: &C) -> Result<R> {
+        let data = self.send(command).await?;
+        parse_response(command, data)
     }
 
-    /// Send a ubus command with a specific session token.
-    async fn send_command_with_session<T: UbusCommand>(
+    async fn call_with_session<C: UbusCommand, R: DeserializeOwned>(
         &self,
         session: &str,
-        command: &T,
-    ) -> Result<Value> {
-        let params = serde_json::to_value(command)
-            .context("Failed to serialize command")?;
+        command: &C,
+    ) -> Result<R> {
+        let data = self.send_with_session(session, command).await?;
+        parse_response(command, data)
+    }
+
+    /// If the router dropped the session, logs in again once and retries.
+    pub async fn send<C: UbusCommand>(&self, command: &C) -> Result<Value> {
+        let token = if command.authenticated() {
+            self.token()
+        } else {
+            NULL_SESSION.to_string()
+        };
+
+        match self.send_with_session(&token, command).await {
+            Err(e)
+                if command.authenticated()
+                    && e.downcast_ref::<UbusError>().is_some_and(UbusError::is_access_denied) =>
+            {
+                self.relogin_after_denied(&token).await?;
+                self.send_with_session(&self.token(), command).await
+            }
+            other => other,
+        }
+    }
+
+    async fn relogin_after_denied(&self, failed_token: &str) -> Result<()> {
+        let _guard = self.relogin.lock().await;
+        if self.token() != failed_token {
+            return Ok(());
+        }
+        let password = self
+            .session
+            .read()
+            .unwrap()
+            .password
+            .clone()
+            .ok_or_else(|| anyhow!("router session expired and no password is stored; log in first"))?;
+        log::debug!("router session expired, logging in again");
+        Box::pin(self.do_login(&password))
+            .await
+            .context("re-login after expired session failed")
+    }
+
+    async fn send_with_session<C: UbusCommand>(&self, session: &str, command: &C) -> Result<Value> {
+        let params = serde_json::to_value(command).context("Failed to serialize command")?;
+        let params = if params.is_null() { json!({}) } else { params };
 
         let id = self.request_id.fetch_add(1, Ordering::Relaxed);
         let request = UbusRequest {
             jsonrpc: "2.0",
             id,
             method: "call",
-            params: (
-                session.to_string(),
-                command.module().to_string(),
-                command.method().to_string(),
-                params,
-            ),
+            params: (session, command.module(), command.method(), params),
         };
 
         let ts = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .unwrap()
+            .unwrap_or_default()
             .as_secs();
-        let url = format!("{}ubus/?t={}", self.target, ts);
-
         let response = self
-            .client
-            .post(&url)
-            .header(REFERER, &self.target)
+            .http(reqwest::Method::POST, &format!("ubus/?t={ts}"))
             .header(CONTENT_TYPE, "application/json")
             .json(&[&request])
             .send()
             .await
-            .context("Failed to send ubus request")?
-            .json::<Vec<UbusResponse>>()
-            .await
-            .context("Failed to parse ubus response")?;
+            .context("Failed to send ubus request")?;
+        if let Some(token) = response
+            .headers()
+            .get_all(SET_COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .find(|v| v.starts_with("webtoken="))
+        {
+            let token = token.split(';').next().unwrap_or(token).to_string();
+            self.session.write().unwrap().web_token = Some(token);
+        }
+        let bytes = response.bytes().await.context("Failed to read ubus response")?;
+
+        // Some UCI values contain invalid UTF-8; don't fail the whole response.
+        let text = String::from_utf8_lossy(&bytes);
+        let response: Vec<UbusResponse> =
+            serde_json::from_str(&text).context("Failed to parse ubus response")?;
 
         let resp = response
             .into_iter()
             .next()
             .ok_or_else(|| anyhow!("Empty ubus response"))?;
 
-        let result_arr = resp
+        if let Some(err) = resp.error {
+            return Err(UbusError::Rpc {
+                code: err.code,
+                message: err.message,
+                object: command.module().to_string(),
+                method: command.method().to_string(),
+            }
+            .into());
+        }
+
+        let result = resp
             .result
             .ok_or_else(|| anyhow!("Missing result in ubus response"))?;
-
-        let arr = result_arr
+        let arr = result
             .as_array()
             .ok_or_else(|| anyhow!("ubus result is not an array"))?;
-
         let code = arr
             .first()
-            .and_then(|v| v.as_i64())
+            .and_then(Value::as_i64)
             .ok_or_else(|| anyhow!("Missing status code in ubus result"))?;
 
         if code != 0 {
-            bail!("ubus error code {}", code);
-        }
-
-        let data = arr.get(1).cloned().unwrap_or(Value::Object(Default::default()));
-
-        Ok(data)
-    }
-}
-
-#[async_trait::async_trait]
-impl RouterClient for G5tsClient {
-    async fn login(&mut self, password: &str) -> Result<()> {
-        let info = self.get_login_info().await?;
-
-        if info.login_fail_num <= 0 {
-            bail!("Account is locked due to too many failed login attempts");
-        }
-
-        let hash = g5ts_password_hash(password, &info.zte_web_sault);
-
-        let resp = self
-            .send_command(&commands::LoginCommand { password: hash })
-            .await
-            .context("Failed to send login request")?;
-
-        let login: LoginResult =
-            serde_json::from_value(resp).context("Failed to parse login response")?;
-
-        match login.result {
-            0 => {
-                self.session = login
-                    .ubus_rpc_session
-                    .ok_or_else(|| anyhow!("Login succeeded but no session token returned"))?;
-                // Set up AES-GCM encryption key exchange after login
-                if let Err(e) = self.setup_encryption().await {
-                    eprintln!("Warning: encryption setup failed: {e:#}");
-                }
-                Ok(())
+            return Err(UbusError::Status {
+                code,
+                object: command.module().to_string(),
+                method: command.method().to_string(),
             }
-            3 => bail!("Another user is already logged in"),
-            _ => bail!("Login failed (result={})", login.result),
+            .into());
+        }
+
+        Ok(arr.get(1).cloned().unwrap_or_else(|| json!({})))
+    }
+
+    /// Request to a path below the router URL with the headers the web UI sends.
+    pub(crate) fn http(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+        let builder = self
+            .client
+            .request(method, format!("{}{path}", self.target))
+            .header(REFERER, &self.target);
+        match self.session.read().unwrap().web_token.clone() {
+            Some(token) => builder.header(COOKIE, token),
+            None => builder,
         }
     }
 
-    async fn logout(&mut self) -> Result<()> {
-        self.send_command(&commands::LogoutCommand::default())
-            .await
-            .context("Failed to logout")?;
-        self.session = NULL_SESSION.to_string();
-        self.aes_key = None;
-        Ok(())
-    }
-
-    async fn disconnect_network(&self) -> Result<()> {
-        self.set_wwan_enable(false).await
-    }
-
-    async fn connect_network(&self) -> Result<()> {
-        self.set_wwan_enable(true).await
-    }
-
-    async fn reboot(&self) -> Result<()> {
-        self.send_command(&commands::RebootCommand::default())
-            .await
-            .context("Failed to reboot")?;
-        Ok(())
-    }
-
-    async fn get_version(&self) -> Result<(String, String)> {
-        let resp = self
-            .uci_get("zwrt_common_info", Some("common_config"))
-            .await
-            .context("Failed to get version info")?;
-
-        let values = resp
-            .get("values")
-            .ok_or_else(|| anyhow!("Missing values in UCI response"))?;
-
-        let wa_inner_version = values
-            .get("wa_inner_version")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let hw_version = values
-            .get("hardware_version")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-
-        Ok((hw_version, wa_inner_version))
-    }
-
-    async fn set_connection_mode(
-        &self,
-        connection_mode: ConnectionMode,
-        roam: bool,
-    ) -> Result<()> {
-        let mode = match connection_mode {
-            ConnectionMode::Auto => 0,
-            ConnectionMode::Manual => 1,
-        };
-
-        let resp = self
-            .send_command(&commands::SetWwanIfaceCommand {
-                connect_mode: Some(mode),
-                roam_enable: Some(if roam { 1 } else { 0 }),
-                ..Default::default()
+    pub async fn uci_section<R: DeserializeOwned>(&self, config: &str, section: &str) -> Result<R> {
+        let resp: commands::UciGetResponse = self
+            .call(&commands::UciGetCommand {
+                config: config.to_string(),
+                section: Some(section.to_string()),
             })
-            .await
-            .context("Failed to set connection mode")?;
-
-        if resp.get("connect_mode").is_some() || resp.get("roam_enable").is_some() {
-            Ok(())
-        } else {
-            bail!("Unexpected response: {}", resp)
-        }
-    }
-
-    async fn set_network_bearer_preference(
-        &self,
-        bearer_preference: BearerPreference,
-    ) -> Result<()> {
-        self.set_bearer_preference(bearer_preference).await
-    }
-
-    async fn set_upnp(&self, enabled: bool) -> Result<()> {
-        self.send_command(&commands::SetUpnpCommand {
-            enable_upnp: if enabled { 1 } else { 0 },
-        })
-        .await
-        .context("Failed to set UPnP")?;
-        Ok(())
-    }
-
-    async fn set_dmz(&self, ip_address: Option<String>) -> Result<()> {
-        self.send_command(&commands::SetDmzCommand {
-            dmz_enable: if ip_address.is_some() { 1 } else { 0 },
-            dmz_ip: ip_address,
-        })
-        .await
-        .context("Failed to set DMZ")?;
-        Ok(())
-    }
-
-    async fn select_lte_band(&self, lte_band: Option<HashSet<LteBand>>) -> Result<()> {
-        let _ = lte_band;
-        bail!("select_lte_band is not supported on G5TS")
-    }
-
-    async fn set_dns(&self, _manual: Option<[String; 2]>) -> Result<()> {
-        bail!("set_dns is not directly supported on G5TS (DNS is managed by the connection profile)")
-    }
-
-    async fn get_status(&self) -> Result<Value> {
-        let sim_info = self.get_sim_info()
-            .await
-            .unwrap_or(json!({}));
-
-        let wwan = self
-            .send_command(&commands::GetWwanIfaceCommand::default())
-            .await
-            .unwrap_or(json!({}));
-
-        let device_info = self
-            .uci_get("zwrt_zte_mdm", Some("device_info"))
-            .await
-            .unwrap_or(json!({}));
-
-        let common_config = self
-            .uci_get("zwrt_common_info", Some("common_config"))
-            .await
-            .unwrap_or(json!({}));
-
-        let router_status = self
-            .send_command(&commands::GetRouterStatusCommand::default())
-            .await
-            .unwrap_or(json!({}));
-
-        let device_values = device_info
-            .get("values")
-            .cloned()
-            .unwrap_or(json!({}));
-        let common_values = common_config
-            .get("values")
-            .cloned()
-            .unwrap_or(json!({}));
-
-        Ok(json!({
-            "sim_info": sim_info,
-            "wwan": wwan,
-            "device_info": device_values,
-            "common_config": common_values,
-            "router_status": router_status,
-        }))
-    }
-
-    async fn get_apn_mode(&self) -> Result<bool> {
-        let resp = self
-            .send_command(&commands::GetApnModeCommand::default())
-            .await
-            .context("Failed to get APN mode")?;
-        let mode = resp
-            .get("apn_mode")
-            .and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
-            .unwrap_or(0);
-        Ok(mode == 1)
-    }
-
-    async fn set_apn_mode(&self, manual: bool) -> Result<()> {
-        self.send_command(&commands::SetApnModeCommand {
-            apn_mode: if manual { 1 } else { 0 },
-        })
-        .await
-        .context("Failed to set APN mode")?;
-        Ok(())
-    }
-
-    async fn get_apn_profiles(&self) -> Result<Vec<ApnProfile>> {
-        let resp = self
-            .send_command(&commands::GetManuApnListCommand::default())
-            .await
-            .context("Failed to get manual APN list")?;
-
-        let profiles = resp
-            .get("apnListArray")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .unwrap_or_default();
-
-        let mut result = Vec::new();
-        for p in profiles {
-            let auth_str = p
-                .get("pppAuthMode")
-                .and_then(|v| v.as_str())
-                .unwrap_or("0");
-            let auth_mode = match auth_str {
-                "0" | "NONE" => ApnAuthMode::None,
-                "1" | "PAP" => ApnAuthMode::Pap,
-                "2" | "CHAP" => ApnAuthMode::Chap,
-                "3" | "PAP_CHAP" => ApnAuthMode::PapChap,
-                _ => ApnAuthMode::None,
-            };
-            let pdp_str = p
-                .get("pdpType")
-                .and_then(|v| v.as_str())
-                .unwrap_or("IPv4v6");
-            let pdp_type = match pdp_str {
-                "IPv4" | "IP" => PdpType::IPv4,
-                "IPv6" => PdpType::IPv6,
-                _ => PdpType::IPv4v6,
-            };
-
-            result.push(ApnProfile {
-                profile_id: p
-                    .get("profileId")
-                    .and_then(|v| v.as_str().or_else(|| v.as_i64().map(|_| "")).map(|s| s.to_string()))
-                    .or_else(|| p.get("profileId").and_then(|v| v.as_i64()).map(|n| n.to_string())),
-                profile_name: p
-                    .get("profilename")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                apn: p
-                    .get("wanapn")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                pdp_type,
-                auth_mode,
-                username: p
-                    .get("username")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                password: String::new(), // password is encrypted, don't expose
-            });
-        }
-        Ok(result)
-    }
-
-    async fn set_apn_profile(&self, profile: &ApnProfile) -> Result<()> {
-        let profile_id = profile
-            .profile_id
-            .as_deref()
-            .ok_or_else(|| anyhow!("profile_id is required for modifying an APN profile"))?;
-
-        let auth_mode = match profile.auth_mode {
-            ApnAuthMode::None => "0",
-            ApnAuthMode::Pap => "1",
-            ApnAuthMode::Chap => "2",
-            ApnAuthMode::PapChap => "3",
-        };
-        let pdp_type = match profile.pdp_type {
-            PdpType::IPv4 => "IPv4",
-            PdpType::IPv6 => "IPv6",
-            PdpType::IPv4v6 => "IPv4v6",
-        };
-
-        let key = self
-            .aes_key
-            .as_ref()
-            .ok_or_else(|| anyhow!("Encryption not set up; call setup_encryption first"))?;
-
-        let encrypted_password = encrypt_base64(key, if profile.password.is_empty() { "" } else { &profile.password })?;
-
-        self.send_command(&commands::ModifyManuApnCommand {
-            profile_name: profile.profile_name.clone(),
-            pdp_type,
-            apn: profile.apn.clone(),
-            auth_mode,
-            username: profile.username.clone(),
-            password: encrypted_password,
-            profile_id: profile_id.to_string(),
-        })
-        .await
-        .context("Failed to modify APN profile")?;
-        Ok(())
-    }
-
-    async fn enable_apn_profile(&self, profile_id: &str) -> Result<()> {
-        self.send_command(&commands::EnableManuApnCommand {
-            profile_id: profile_id.to_string(),
-        })
-        .await
-        .context("Failed to enable APN profile")?;
-        Ok(())
-    }
-
-    async fn get_dhcp_settings(&self) -> Result<DhcpSettings> {
-        let lan = self
-            .uci_get("network", Some("lan"))
-            .await
-            .context("Failed to get LAN settings")?;
-        let dhcp = self
-            .uci_get("dhcp", Some("lan"))
-            .await
-            .context("Failed to get DHCP settings")?;
-        let router_dhcp = self
-            .uci_get("zwrt_router", Some("dhcp"))
-            .await
-            .context("Failed to get router DHCP settings")?;
-
-        let lan_vals = lan.get("values").unwrap_or(&Value::Null);
-        let dhcp_vals = dhcp.get("values").unwrap_or(&Value::Null);
-        let router_vals = router_dhcp.get("values").unwrap_or(&Value::Null);
-
-        let ip_address = lan_vals
-            .get("ipaddr")
-            .and_then(|v| v.as_str())
-            .unwrap_or("192.168.0.1")
-            .to_string();
-        let subnet_mask = lan_vals
-            .get("netmask")
-            .and_then(|v| v.as_str())
-            .unwrap_or("255.255.255.0")
-            .to_string();
-        let ignore = dhcp_vals
-            .get("ignore")
-            .and_then(|v| v.as_str().or_else(|| v.as_i64().map(|_| "")))
-            .unwrap_or("0");
-        let dhcp_enabled = ignore != "1";
-        let lease_time = router_vals
-            .get("leasetime")
-            .and_then(|v| v.as_str())
-            .and_then(|s| s.trim_end_matches('h').parse::<u32>().ok())
-            .unwrap_or(24);
-
-        Ok(DhcpSettings {
-            ip_address,
-            subnet_mask,
-            dhcp_enabled,
-            lease_time,
-        })
-    }
-
-    async fn set_dhcp_settings(&self, settings: &DhcpSettings) -> Result<()> {
-        self.send_command(&commands::SetLanParaCommand {
-            ipaddr: settings.ip_address.clone(),
-            netmask: settings.subnet_mask.clone(),
-            ignore: if settings.dhcp_enabled { "0" } else { "1" },
-            leasetime: format!("{}h", settings.lease_time),
-        })
-        .await
-        .context("Failed to set DHCP settings")?;
-        Ok(())
-    }
-
-    async fn get_mtu_settings(&self) -> Result<MtuSettings> {
-        let resp = self
-            .uci_get("zwrt_router", Some("network"))
-            .await
-            .context("Failed to get MTU settings")?;
-
-        let vals = resp.get("values").unwrap_or(&Value::Null);
-        let mtu = vals
-            .get("mtu")
-            .and_then(|v| v.as_str())
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(1500);
-        let mss = vals
-            .get("mss")
-            .and_then(|v| v.as_str())
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(1460);
-
-        Ok(MtuSettings { mtu, mss })
-    }
-
-    async fn set_mtu_settings(&self, settings: &MtuSettings) -> Result<()> {
-        self.send_command(&commands::SetWanMtuCommand {
-            mtu: settings.mtu.to_string(),
-            mss: settings.mss.to_string(),
-        })
-        .await
-        .context("Failed to set MTU/MSS")?;
-        Ok(())
-    }
-
-    async fn get_sms_settings(&self) -> Result<SmsSettings> {
-        let resp = self
-            .send_command(&commands::GetSmsParameterCommand::default())
-            .await
-            .context("Failed to get SMS settings")?;
-
-        let validity = resp
-            .get("tp_validity_period")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let center_number = resp
-            .get("sca")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let delivery_report = resp
-            .get("status_report_on")
-            .and_then(|v| v.as_str().or_else(|| v.as_i64().map(|_| "")))
-            .unwrap_or("0");
-
-        Ok(SmsSettings {
-            validity,
-            center_number,
-            delivery_report: delivery_report == "1",
-        })
-    }
-
-    async fn get_network_info(&self) -> Result<Value> {
-        self.send_command(&commands::GetNetInfoCommand::default())
-            .await
-            .context("Failed to get network info")
-    }
-
-    async fn get_sim_info(&self) -> Result<Value> {
-        let mut sim_info = self
-            .send_command(&commands::GetSimInfoCommand::default())
-            .await
-            .context("Failed to get SIM info")?;
-
-        if let Some(key) = self.aes_key.as_ref() {
-            if let Some(val) = sim_info
-                .get("sim_imsi")
-                .and_then(|v| v.as_str())
-                .and_then(|s| decrypt_base64(key, s).ok())
-            {
-                sim_info["sim_imsi"] = json!(val);
-            }
-
-            if let Some(val) = sim_info
-                .get("msisdn")
-                .and_then(|v| v.as_str())
-                .and_then(|s| decrypt_base64(key, s).ok())
-            {
-                sim_info["msisdn"] = json!(val);
-            }
-        }
-
-        Ok(sim_info)
+            .await?;
+        serde_json::from_value(resp.values)
+            .with_context(|| format!("Failed to parse UCI section {config}.{section}"))
     }
 }
 
-#[allow(dead_code)]
-impl G5tsClient {
-    async fn get_device_info(&self) -> Result<Value> {
-        let device_info = self
-            .uci_get("zwrt_zte_mdm", Some("device_info"))
-            .await
-            .unwrap_or(json!({}));
-        let common_config = self
-            .uci_get("zwrt_common_info", Some("common_config"))
-            .await
-            .unwrap_or(json!({}));
-
-        let device_values = device_info
-            .get("values")
-            .cloned()
-            .unwrap_or(json!({}));
-        let common_values = common_config
-            .get("values")
-            .cloned()
-            .unwrap_or(json!({}));
-
-        Ok(json!({
-            "device_info": device_values,
-            "common_config": common_values,
-        }))
-    }
-
-    async fn get_connected_devices(&self) -> Result<Value> {
-        let user_count = self
-            .send_command(&commands::GetUserListNumCommand::default())
-            .await
-            .context("Failed to get user list count")?;
-
-        let total = user_count
-            .get("access_total_num")
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0);
-
-        if total == 0 {
-            return Ok(json!({"devices": []}));
-        }
-
-        let lan_list = self
-            .send_command(&commands::GetLanAccessListCommand::default())
-            .await
-            .context("Failed to get LAN access list")?;
-
-        Ok(lan_list)
-    }
+fn parse_response<C: UbusCommand, R: DeserializeOwned>(command: &C, data: Value) -> Result<R> {
+    serde_json::from_value(data).with_context(|| {
+        format!(
+            "Failed to parse response of {}.{}",
+            command.module(),
+            command.method()
+        )
+    })
 }
 
 /// Compute the G5TS password hash: `SHA256(SHA256(password).UPPER + salt).UPPER`

@@ -42,11 +42,3 @@ async fn test_g5ts_unsupported_set_dns() {
         .to_string()
         .contains("not directly supported"));
 }
-
-#[tokio::test]
-async fn test_g5ts_select_lte_band_not_supported() {
-    let client = G5tsClient::new("https://192.168.0.1").unwrap();
-    let result = client.select_lte_band(None).await;
-    assert!(result.is_err());
-    assert!(result.unwrap_err().to_string().contains("not supported"));
-}

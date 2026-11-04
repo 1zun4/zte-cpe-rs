@@ -4,9 +4,6 @@ use clap::{error::ErrorKind, Parser};
 
 mod cli;
 
-#[cfg(not(any(feature = "mf289f", feature = "g5ts")))]
-compile_error!("the CLI requires at least one router model feature: mf289f or g5ts");
-
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = match cli::args::Cli::try_parse() {

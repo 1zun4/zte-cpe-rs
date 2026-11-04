@@ -1,77 +1,40 @@
-use super::UbusCommand;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-/// Fetch login info (salt + remaining attempts). Uses null session.
+/// Returns the salt and remaining attempts.
 #[derive(Serialize, Default)]
 pub struct LoginInfoCommand {}
 
-impl UbusCommand for LoginInfoCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_web"
-    }
-    fn method(&self) -> &'static str {
-        "web_login_info"
-    }
-    fn authenticated(&self) -> bool {
-        false
-    }
-}
+ubus_command!(LoginInfoCommand => "zwrt_web", "web_login_info", unauthenticated);
 
-/// Login with a pre-hashed password.
+/// `password` is pre-hashed.
 #[derive(Serialize)]
 pub struct LoginCommand {
     pub password: String,
 }
 
-impl UbusCommand for LoginCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_web"
-    }
-    fn method(&self) -> &'static str {
-        "web_login"
-    }
-    fn authenticated(&self) -> bool {
-        false
-    }
-}
+ubus_command!(LoginCommand => "zwrt_web", "web_login", unauthenticated);
 
-/// Logout from the router.
 #[derive(Serialize, Default)]
 pub struct LogoutCommand {}
 
-impl UbusCommand for LogoutCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_web"
-    }
-    fn method(&self) -> &'static str {
-        "web_logout"
-    }
-}
+ubus_command!(LogoutCommand => "zwrt_web", "web_logout");
 
-/// Get RSA public key certificate for encryption key exchange.
+/// RSA public key for the AES key exchange.
 #[derive(Serialize, Default)]
 pub struct GetCertificateCommand {}
 
-impl UbusCommand for GetCertificateCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_web"
-    }
-    fn method(&self) -> &'static str {
-        "web_crt_get"
-    }
-}
+ubus_command!(GetCertificateCommand => "zwrt_web", "web_crt_get");
 
-/// Send encrypted AES key to the router.
+/// `web_enstr` is the RSA encrypted AES key.
 #[derive(Serialize)]
 pub struct SetEncryptionKeyCommand {
     pub web_enstr: String,
 }
 
-impl UbusCommand for SetEncryptionKeyCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_web"
-    }
-    fn method(&self) -> &'static str {
-        "web_http_enstr_set"
-    }
+ubus_command!(SetEncryptionKeyCommand => "zwrt_web", "web_http_enstr_set");
+
+/// Response of [`GetCertificateCommand`]: PEM public key in `result`.
+#[derive(Deserialize, Debug, Clone)]
+pub struct CertificateResponse {
+    pub result: String,
 }

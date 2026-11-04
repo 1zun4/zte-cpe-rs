@@ -25,19 +25,20 @@ md5 = "0.7.0"
 anyhow = "1.0"
 serde_urlencoded = "0.7.1"
 async-trait = "0.1"
-tokio = { version = "1", features = ["macros", "rt-multi-thread"], optional = true }
+tokio = { version = "1", features = ["sync", "time"] }
 clap = { version = "4.5", features = ["derive"], optional = true }
 aes-gcm = "0.10"
 rsa = "0.9"
 base64 = "0.22"
 rand = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }
 
 [features]
 default = ["tls-rustls", "mf289f", "g5ts"]
-cli = ["dep:clap", "dep:tokio"]
+cli = ["dep:clap", "tokio/macros", "tokio/rt-multi-thread", "mf289f", "g5ts"]
 
 # Router model support
 mf289f = []

@@ -1,8 +1,12 @@
-use super::UbusCommand;
-use serde::Serialize;
+//! `zwrt_mc.device.manager`: reboot, power off, factory reset, config backup
+//! and device settings.
 
-/// Reboot the router.
-#[derive(Serialize)]
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+use crate::g5ts::RPC_MODULE_NAME;
+
+#[derive(Serialize, Debug, Clone)]
 pub struct RebootCommand {
     #[serde(rename = "moduleName")]
     pub module_name: &'static str,
@@ -10,73 +14,114 @@ pub struct RebootCommand {
 
 impl Default for RebootCommand {
     fn default() -> Self {
-        Self {
-            module_name: "web",
-        }
+        Self { module_name: RPC_MODULE_NAME }
     }
 }
+ubus_command!(RebootCommand => "zwrt_mc.device.manager", "device_reboot");
 
-impl UbusCommand for RebootCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_mc.device.manager"
-    }
-    fn method(&self) -> &'static str {
-        "device_reboot"
-    }
+#[derive(Serialize, Debug, Clone)]
+pub struct DevicePoweroffCommand {
+    #[serde(rename = "moduleName")]
+    pub module_name: &'static str,
 }
 
-/// Get the router status summary.
-#[derive(Serialize, Default)]
-pub struct GetRouterStatusCommand {}
-
-impl UbusCommand for GetRouterStatusCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_router.api"
-    }
-    fn method(&self) -> &'static str {
-        "router_get_status"
+impl Default for DevicePoweroffCommand {
+    fn default() -> Self {
+        Self { module_name: RPC_MODULE_NAME }
     }
 }
+ubus_command!(DevicePoweroffCommand => "zwrt_mc.device.manager", "device_poweroff");
 
-/// Get the number of connected users.
-#[derive(Serialize, Default)]
-pub struct GetUserListNumCommand {}
-
-impl UbusCommand for GetUserListNumCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_router.api"
-    }
-    fn method(&self) -> &'static str {
-        "router_get_user_list_num"
-    }
+#[derive(Serialize, Debug, Clone)]
+pub struct DeviceResetCommand {
+    #[serde(rename = "moduleName")]
+    pub module_name: &'static str,
+    /// Always 0 in the web UI.
+    #[serde(rename = "resetFlag")]
+    pub reset_flag: i32,
 }
 
-/// Get the LAN access list (connected devices).
-#[derive(Serialize, Default)]
-pub struct GetLanAccessListCommand {}
-
-impl UbusCommand for GetLanAccessListCommand {
-    fn module(&self) -> &'static str {
-        "zwrt_router.api"
-    }
-    fn method(&self) -> &'static str {
-        "router_lan_access_list"
+impl Default for DeviceResetCommand {
+    fn default() -> Self {
+        Self { module_name: RPC_MODULE_NAME, reset_flag: 0 }
     }
 }
+ubus_command!(DeviceResetCommand => "zwrt_mc.device.manager", "device_reset");
 
-/// Read a UCI config section.
-#[derive(Serialize)]
-pub struct UciGetCommand {
-    pub config: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub section: Option<String>,
+/// Download at `/backup/back_parameter` afterwards.
+#[derive(Serialize, Debug, Clone)]
+pub struct DeviceBackupProcCommand {
+    #[serde(rename = "procType")]
+    pub proc_type: &'static str,
 }
 
-impl UbusCommand for UciGetCommand {
-    fn module(&self) -> &'static str {
-        "uci"
+impl Default for DeviceBackupProcCommand {
+    fn default() -> Self {
+        Self { proc_type: RPC_MODULE_NAME }
     }
-    fn method(&self) -> &'static str {
-        "get"
+}
+ubus_command!(DeviceBackupProcCommand => "zwrt_mc.device.manager", "device_backup_proc");
+
+/// Applies a backup uploaded to `/cgi-bin/cgi-upload`. Reboots the router.
+#[derive(Serialize, Debug, Clone)]
+pub struct DeviceRestoreProcCommand {
+    #[serde(rename = "procType")]
+    pub proc_type: &'static str,
+}
+
+impl Default for DeviceRestoreProcCommand {
+    fn default() -> Self {
+        Self { proc_type: RPC_MODULE_NAME }
+    }
+}
+ubus_command!(DeviceRestoreProcCommand => "zwrt_mc.device.manager", "device_restore_proc");
+
+/// The web UI only reads `hightemp_datalimit_status`.
+#[derive(Serialize, Debug, Clone)]
+pub struct DeviceManagerGetInfoCommand {
+    #[serde(rename = "deviceInfoList")]
+    pub device_info_list: Vec<String>,
+}
+ubus_command!(DeviceManagerGetInfoCommand => "zwrt_mc.device.manager", "get_device_info");
+
+/// Used for fast boot and the reboot schedule.
+#[derive(Serialize, Debug, Clone)]
+pub struct DeviceManagerSetInfoCommand {
+    #[serde(rename = "deviceInfoList")]
+    pub device_info_list: Map<String, Value>,
+}
+ubus_command!(DeviceManagerSetInfoCommand => "zwrt_mc.device.manager", "set_device_info");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::g5ts::commands::UbusCommand;
+    use serde_json::json;
+
+    fn check<C: UbusCommand>(cmd: C, method: &str, args: Value) {
+        assert_eq!(cmd.module(), "zwrt_mc.device.manager");
+        assert_eq!(cmd.method(), method);
+        assert_eq!(serde_json::to_value(&cmd).unwrap(), args);
+    }
+
+    #[test]
+    fn commands() {
+        check(RebootCommand::default(), "device_reboot", json!({"moduleName": "web"}));
+        check(DevicePoweroffCommand::default(), "device_poweroff", json!({"moduleName": "web"}));
+        check(DeviceResetCommand::default(), "device_reset", json!({"moduleName": "web", "resetFlag": 0}));
+        check(DeviceBackupProcCommand::default(), "device_backup_proc", json!({"procType": "web"}));
+        check(DeviceRestoreProcCommand::default(), "device_restore_proc", json!({"procType": "web"}));
+        check(
+            DeviceManagerGetInfoCommand { device_info_list: vec!["hightemp_datalimit_status".into()] },
+            "get_device_info",
+            json!({"deviceInfoList": ["hightemp_datalimit_status"]}),
+        );
+        let mut list = Map::new();
+        list.insert("quicken_power_on".into(), json!("1"));
+        check(
+            DeviceManagerSetInfoCommand { device_info_list: list },
+            "set_device_info",
+            json!({"deviceInfoList": {"quicken_power_on": "1"}}),
+        );
     }
 }

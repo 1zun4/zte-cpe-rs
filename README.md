@@ -5,7 +5,7 @@ A Rust library for interacting with ZTE devices, such as the GigaCube ZTE MF289F
 ## Supported Devices
 
 - ZTE G5TS
-- GigaCube ZTE MF289F (Last tested: https://github.com/1zun4/zte-cpe-rs/commit/bdd76f850785e76be45a149a8e7d72c7eb99da11)
+- GigaCube ZTE MF289F
 
 ## Features
 | Feature | MF289F | G5TS |
@@ -18,7 +18,7 @@ A Rust library for interacting with ZTE devices, such as the GigaCube ZTE MF289F
 | Connect and disconnect network | Yes | Yes |
 | Set connection mode | Yes | Yes |
 | Set bearer preference | Yes | Yes |
-| Set LTE band lock | Yes | No |
+| Set LTE band lock | Yes | Yes |
 | Set DNS mode | Yes | No |
 | Configure UPnP | Yes | Yes |
 | Configure DMZ | Yes | Yes |
@@ -28,8 +28,34 @@ A Rust library for interacting with ZTE devices, such as the GigaCube ZTE MF289F
 | Set DHCP settings | No | Yes |
 | Get MTU/MSS settings | No | Yes |
 | Set MTU/MSS settings | No | Yes |
-| Get SMS settings | No | Yes |
+| Read, send and delete SMS | No | Yes |
+| Get and set SMS settings | No | Yes |
 | Get connected devices | No | Yes |
+| Mobile data usage and monthly limit | No | Yes |
+| Operator scan and manual selection | No | Yes |
+| 5G band lock and 5G cell lock | No | Yes |
+| Antenna selection (internal/external) | No | Yes |
+| Signal quality measurement | No | Yes |
+| SIM PIN/PUK management | No | Yes |
+| Add and delete APN profiles | No | Yes |
+| Wi-Fi: SSID, password, channel, guest network, WPS | No | Yes |
+| Port forwarding and port mapping | No | Yes |
+| MAC/IP/port and URL filters | No | Yes |
+| NAT, ALG and remote access | No | Yes |
+| Static DHCP leases and MAC/IP binding | No | Yes |
+| Parental control | No | Yes |
+| QoS | No | Yes |
+| Dynamic DNS | No | Yes |
+| VPN client (PPTP, L2TP, IPsec, GRE) | No | Yes |
+| Ping and traceroute | No | Yes |
+| System log and watchdog | No | Yes |
+| Mesh and LED night mode | No | Yes |
+| System time and SNTP | No | Yes |
+| Firmware update (FOTA) | No | Yes |
+| Configuration backup and restore | No | Yes |
+| Power off, factory reset, reboot schedule | No | Yes |
+| TR-069, Wi-Fi sleep schedule, thermal policy | No | Yes |
+| VoIP (SIP account) | No | Yes |
 
 ## Installation
 
@@ -53,48 +79,42 @@ CLI:
 ```sh
 zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD status
 zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD status --pretty
+zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD sms list
+zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD sms send -m "Hello" +491701234567
+zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD data stats --pretty
 ```
+
+`zte-cpe-rs --help` lists all commands. Most groups are G5TS only.
 
 Code:
 
 ```rust
-use std::collections::HashSet;
-
-use anyhow::{Context, Result};
-use zte_cpe_rs::{bands::LteBand, mf289f::Mf289fClient, RouterClient};
+use anyhow::Result;
+use zte_cpe_rs::{RouterClient, SmsFilter, SmsTag, g5ts::G5tsClient};
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let mut router = Mf289fClient::new("http://giga.cube")
-        .context("Failed to create MF289F client")?;
-    // For a G5TS, use `zte_cpe_rs::g5ts::G5tsClient` instead.
-    
-    // Login
-    router.login("YOURPASSWORD")
-        .await
-        .context("Failed to login")?;
+    let mut router = G5tsClient::new("https://192.168.0.1")?;
+    router.login("YOURPASSWORD").await?;
 
-    // Disconnect network
-    router.disconnect_network().await?;
+    let net = router.net_info().await?;
+    println!("{:?} via {:?}", net.network_type, net.network_provider);
 
-    // Connect network
-    router.connect_network().await?;
+    let usage = router.traffic_stats().await?;
+    println!("{} bytes used this month", usage.month_total_bytes());
 
-    // Get status
-    println!("{}", router.get_status().await?);
-
-    // Set LTE band
-    let mut bands = HashSet::new();
-    bands.insert(LteBand::Band1);
-    bands.insert(LteBand::Band3);
-    bands.insert(LteBand::Band7);
-
-    router.select_lte_band(Some(bands))
+    let unread = router
+        .sms_messages(SmsFilter { tag: Some(SmsTag::Unread), ..Default::default() })
         .await?;
+    for sms in &unread {
+        println!("{}: {}", sms.number, sms.content);
+    }
+    router.mark_sms_read(&unread.iter().map(|m| m.id).collect::<Vec<_>>()).await?;
 
-    // Logout
+    // Lock LTE to bands 1, 3 and 20
+    router.set_lte_bands(&[1, 3, 20]).await?;
+
     router.logout().await?;
-
     Ok(())
 }
 ```

@@ -144,11 +144,90 @@ pub struct MtuSettings {
 
 // --- SMS types ---
 
+/// How long the SMS center keeps an undelivered message.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SmsValidity {
+    TwelveHours,
+    OneDay,
+    OneWeek,
+    /// Longest period the network allows.
+    Largest,
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct SmsSettings {
-    pub validity: String,
+    pub validity: SmsValidity,
     pub center_number: String,
     pub delivery_report: bool,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum SmsTag {
+    Read,
+    Unread,
+    Sent,
+    SendFailed,
+    Draft,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SmsStorage {
+    /// Router memory, the web UI default.
+    #[default]
+    Device,
+    Sim,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SmsFilter {
+    pub storage: SmsStorage,
+    /// Only messages with this tag; `None` lists all.
+    pub tag: Option<SmsTag>,
+    /// Maximum number of messages (the web UI uses 500).
+    pub limit: Option<u32>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct SmsMessage {
+    pub id: u64,
+    /// Sender (received) or recipient (sent, draft).
+    pub number: String,
+    pub content: String,
+    /// Time stamp as reported by the router (network time for received messages).
+    pub timestamp: Option<chrono::DateTime<chrono::FixedOffset>>,
+    pub tag: SmsTag,
+    pub storage: SmsStorage,
+    /// Set for drafts addressed to several recipients.
+    pub group_id: Option<String>,
+    /// `false` while parts of a concatenated SMS are still missing.
+    pub complete: bool,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SmsCapacity {
+    pub device_total: u32,
+    pub device_received: u32,
+    pub device_sent: u32,
+    pub device_drafts: u32,
+    pub device_unread: u32,
+    pub sim_total: u32,
+    pub sim_received: u32,
+    pub sim_sent: u32,
+    pub sim_drafts: u32,
+    pub sim_unread: u32,
+}
+
+impl SmsCapacity {
+    pub fn device_used(&self) -> u32 {
+        self.device_received + self.device_sent + self.device_drafts
+    }
+
+    pub fn sim_used(&self) -> u32 {
+        self.sim_received + self.sim_sent + self.sim_drafts
+    }
 }
 
 /// Common trait implemented by all router clients.
@@ -161,8 +240,8 @@ pub struct SmsSettings {
 /// use zte_cpe_rs::RouterClient;
 ///
 /// // Use the concrete type for the router you have:
-/// #[cfg(feature = "gt5s")]
-/// let mut router = zte_cpe_rs::gt5s::Gt5sClient::new("https://192.168.0.1")?;
+/// #[cfg(feature = "g5ts")]
+/// let mut router = zte_cpe_rs::g5ts::G5tsClient::new("https://192.168.0.1")?;
 /// #[cfg(feature = "mf289f")]
 /// let mut router = zte_cpe_rs::mf289f::Mf289fClient::new("http://192.168.0.1")?;
 ///
@@ -276,6 +355,32 @@ pub trait RouterClient {
     /// Get SMS settings.
     async fn get_sms_settings(&self) -> Result<SmsSettings> {
         bail!("get_sms_settings is not supported on this model")
+    }
+
+    async fn set_sms_settings(&self, _settings: &SmsSettings) -> Result<()> {
+        bail!("set_sms_settings is not supported on this model")
+    }
+
+    /// List stored SMS, newest first.
+    async fn get_sms_messages(&self, _filter: SmsFilter) -> Result<Vec<SmsMessage>> {
+        bail!("get_sms_messages is not supported on this model")
+    }
+
+    /// Send an SMS to one or more numbers and wait until the router reports the result.
+    async fn send_sms(&self, _numbers: &[String], _message: &str) -> Result<()> {
+        bail!("send_sms is not supported on this model")
+    }
+
+    async fn delete_sms(&self, _ids: &[u64]) -> Result<()> {
+        bail!("delete_sms is not supported on this model")
+    }
+
+    async fn mark_sms_read(&self, _ids: &[u64]) -> Result<()> {
+        bail!("mark_sms_read is not supported on this model")
+    }
+
+    async fn get_sms_capacity(&self) -> Result<SmsCapacity> {
+        bail!("get_sms_capacity is not supported on this model")
     }
 
     /// Get network/signal information.
