@@ -7,6 +7,10 @@ A Rust library for interacting with ZTE devices, such as the GigaCube ZTE MF289F
 - ZTE G5TS
 - GigaCube ZTE MF289F
 
+## Firmware downloads
+
+ZTE's OMA-DM service can provide firmware without physical access to a device. See [Firmware downloads](docs/firmware-downloads.md).
+
 ## Features
 | Feature | MF289F | G5TS |
 | --- | --- | --- |
