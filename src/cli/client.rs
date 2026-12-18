@@ -9,10 +9,33 @@ pub enum Client {
 }
 
 impl Client {
-    pub fn new(model: Model, url: &str) -> Result<Self> {
+    pub fn new(
+        model: Model,
+        url: &str,
+        ca: Option<&std::path::Path>,
+        insecure: bool,
+    ) -> Result<Self> {
         match model {
-            Model::Mf289f => Ok(Client::Mf289f(zte_cpe_rs::mf289f::Mf289fClient::new(url)?)),
-            Model::G5ts => Ok(Client::G5ts(zte_cpe_rs::g5ts::G5tsClient::new(url)?)),
+            Model::Mf289f => {
+                if ca.is_some() || insecure {
+                    bail!("--ca-cert and --insecure are only supported for G5TS");
+                }
+                Ok(Client::Mf289f(zte_cpe_rs::mf289f::Mf289fClient::new(url)?))
+            }
+            Model::G5ts => {
+                use zte_cpe_rs::g5ts::G5tsClient;
+                let client = if insecure {
+                    eprintln!(
+                        "WARNING: --insecure disables TLS certificate and hostname verification"
+                    );
+                    G5tsClient::insecure(url)?
+                } else if let Some(ca) = ca {
+                    G5tsClient::with_ca(url, ca)?
+                } else {
+                    G5tsClient::new(url)?
+                };
+                Ok(Client::G5ts(client))
+            }
         }
     }
 

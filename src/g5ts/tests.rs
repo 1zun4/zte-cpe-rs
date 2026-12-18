@@ -32,6 +32,15 @@ fn test_g5ts_client_new() {
     assert!(client.is_ok());
 }
 
+#[test]
+fn rejects_plain_http_and_embedded_credentials() {
+    for url in ["http://192.168.0.1", "https://user:password@192.168.0.1"] {
+        assert!(G5tsClient::new(url).is_err());
+        assert!(G5tsClient::insecure(url).is_err());
+        assert!(G5tsClient::with_ca(url, std::path::Path::new("unused.pem")).is_err());
+    }
+}
+
 #[tokio::test]
 async fn test_g5ts_unsupported_set_dns() {
     let client = G5tsClient::new("https://192.168.0.1").unwrap();

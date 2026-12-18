@@ -41,6 +41,12 @@ pub struct Cli {
     pub url: String,
     #[arg(long)]
     pub password: String,
+    /// G5TS: trust a PEM CA certificate instead of the default trust store.
+    #[arg(long, value_name = "FILE", conflicts_with = "insecure")]
+    pub ca_cert: Option<std::path::PathBuf>,
+    /// G5TS: disable certificate and hostname verification for this invocation.
+    #[arg(short = 'k', long)]
+    pub insecure: bool,
     #[command(subcommand)]
     pub command: Command,
 }

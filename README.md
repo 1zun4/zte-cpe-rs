@@ -92,6 +92,30 @@ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell 
 zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell
 ```
 
+### G5TS HTTPS certificate verification
+
+The G5TS client verifies the certificate chain and hostname by default.
+For routers with a privately issued certificate or a self-signed certificate,
+obtain and verify the certificate independently before trusting it. The URL
+must match the certificate's hostname or IP subject alternative name.
+
+Supply a trusted PEM CA certificate (or verified self-signed router certificate)
+with `--ca-cert`. It replaces the TLS backend's default trust store for the
+G5TS connection.
+
+```sh
+zte-cpe-rs --model g5ts --url https://192.168.0.1 --ca-cert router.pem --password YOURPASSWORD status
+```
+
+For diagnostics, `-k` (or `--insecure`) explicitly disables certificate and
+hostname verification. This makes the connection vulnerable to interception.
+The option applies to one invocation and emits a warning on stderr. It cannot
+be combined with `--ca-cert`. G5TS connections require HTTPS in either mode.
+The MF289F client retains its existing connection behavior.
+
+Library users can use `G5tsClient::new(url)`, `G5tsClient::with_ca(url, path)`
+or, if verification must explicitly be disabled, `G5tsClient::insecure(url)`.
+
 `shell` runs a command as root over the LAN, or opens an interactive root shell when no command is given. The first call installs a transport in the firewall include that serves `/bin/sh` on TCP 31337.
 
 ```sh
