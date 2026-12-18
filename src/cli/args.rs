@@ -32,15 +32,22 @@ impl SwitchState {
     }
 }
 
-#[derive(Parser, Debug, Clone, PartialEq, Eq)]
+#[derive(Parser)]
 #[command(name = "zte-cpe-rs")]
 pub struct Cli {
     #[arg(long)]
     pub model: Model,
     #[arg(long, value_name = "URL")]
     pub url: String,
-    #[arg(long)]
-    pub password: String,
+    /// Deprecated: exposes the password in process arguments. Omit to prompt.
+    #[arg(long, group = "credentials")]
+    pub password: Option<String>,
+    /// Read one password line from standard input.
+    #[arg(long, group = "credentials")]
+    pub password_stdin: bool,
+    /// Read the password from the named environment variable.
+    #[arg(long, group = "credentials", value_name = "NAME")]
+    pub password_env: Option<String>,
     #[command(subcommand)]
     pub command: Command,
 }

@@ -80,32 +80,44 @@ zte-cpe-rs = "2.0.0"
 
 ## Usage
 
-CLI:
+### CLI password input
+
+Omit the password options for a hidden terminal prompt. For automation, select
+one of the following options before the subcommand.
+
+- `--password-stdin` reads one UTF-8 line from standard input. Pipe the output
+  of your secret manager into the CLI. Spaces are preserved.
+- `--password-env ZTE_PW` reads the variable named `ZTE_PW`. Pass its name
+  without a dollar sign. Child processes may inherit environment variables.
+
+The legacy `--password` option still works but is deprecated because arguments
+can appear in process listings and shell history.
+
 
 ```sh
-zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD status
-zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD status --pretty
-zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD sms list
-zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD sms send -m "Hello" +491701234567
-zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD data stats --pretty
-zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell "cat /proc/version"
-zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell
+zte-cpe-rs --model g5ts --url https://192.168.0.1 status
+zte-cpe-rs --model g5ts --url https://192.168.0.1 status --pretty
+zte-cpe-rs --model g5ts --url https://192.168.0.1 sms list
+zte-cpe-rs --model g5ts --url https://192.168.0.1 sms send -m "Hello" +491701234567
+zte-cpe-rs --model g5ts --url https://192.168.0.1 data stats --pretty
+zte-cpe-rs --model g5ts --url https://192.168.0.1 shell "cat /proc/version"
+zte-cpe-rs --model g5ts --url https://192.168.0.1 shell
 ```
 
 `shell` runs a command as root over the LAN, or opens an interactive root shell when no command is given. The first call installs a transport in the firewall include that serves `/bin/sh` on TCP 31337.
 
 ```sh
-$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell id
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 shell id
 uid=0(root) gid=0(root)
 
-$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell uname -a
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 shell uname -a
 Linux OpenWrt 5.4.154 #1 SMP PREEMPT aarch64 GNU/Linux
 ```
 
 Omit the command for an interactive shell:
 
 ```console
-$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD shell
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 shell
 BusyBox v1.34.1 built-in shell (ash)
 / # cat /proc/uptime
 1234.56 9876.54
@@ -115,9 +127,9 @@ BusyBox v1.34.1 built-in shell (ash)
 `adb enable` persists a root adb daemon on TCP 5555 (survives reboot); `adb disable` restores the loopback default.
 
 ```sh
-$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD adb enable
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 adb enable
 ok
-$ zte-cpe-rs --model g5ts --url https://192.168.0.1 --password YOURPASSWORD adb status --pretty
+$ zte-cpe-rs --model g5ts --url https://192.168.0.1 adb status --pretty
 {
   "port": 5555,
   "listening": true
