@@ -5,7 +5,7 @@ use crate::cli::client::Client;
 use crate::cli::output::{ok, print_json};
 
 pub async fn run(cli: Cli) -> Result<()> {
-    let mut client = Client::new(cli.model, &cli.url)?;
+    let mut client = Client::new(cli.model, &cli.url, cli.ca_cert.as_deref(), cli.insecure)?;
 
     client
         .router()

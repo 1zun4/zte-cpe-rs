@@ -201,18 +201,59 @@ pub struct G5tsClient {
 }
 
 impl G5tsClient {
+    /// Connect over HTTPS using the TLS backend's default trust store.
     pub fn new(url: &str) -> Result<Self> {
-        #[allow(unused_mut)]
-        let mut builder = reqwest::ClientBuilder::new();
+        Self::build(url, None, false)
+    }
 
-        // Accept self-signed certificates when TLS is enabled
-        #[cfg(any(feature = "tls-native", feature = "tls-rustls"))]
+    /// Trust a PEM-encoded CA certificate (or trusted self-signed router certificate)
+    /// in place of the default trust store. The server name is still verified.
+    pub fn with_ca(url: &str, ca: &std::path::Path) -> Result<Self> {
+        Self::build(url, Some(ca), false)
+    }
+
+    /// Connect over HTTPS without verifying the server certificate or hostname.
+    ///
+    /// This permits man-in-the-middle attacks. Prefer [Self::with_ca] for
+    /// routers with a privately issued or self-signed certificate.
+    pub fn insecure(url: &str) -> Result<Self> {
+        Self::build(url, None, true)
+    }
+
+    fn build(url: &str, ca: Option<&std::path::Path>, insecure: bool) -> Result<Self> {
+        let parsed = reqwest::Url::parse(url).map_err(|_| anyhow!("Invalid router URL"))?;
+        if parsed.scheme() != "https"
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
         {
-            builder = builder.danger_accept_invalid_certs(true);
+            bail!("G5TS requires an HTTPS URL without embedded credentials");
+        }
+        let target = normalize_router_url(url)?;
+        let builder = reqwest::ClientBuilder::new()
+            .https_only(true)
+            .redirect(reqwest::redirect::Policy::none());
+
+        #[cfg(any(feature = "tls-native", feature = "tls-rustls"))]
+        let builder = if insecure {
+            #[cfg(feature = "tls-native")]
+            let builder = builder.danger_accept_invalid_hostnames(true);
+            builder.danger_accept_invalid_certs(true)
+        } else if let Some(path) = ca {
+            let pem = std::fs::read(path).context("Failed to read the CA certificate")?;
+            let cert = reqwest::Certificate::from_pem(&pem).context("Invalid PEM certificate")?;
+            builder
+                .tls_built_in_root_certs(false)
+                .add_root_certificate(cert)
+        } else {
+            builder
+        };
+
+        #[cfg(not(any(feature = "tls-native", feature = "tls-rustls")))]
+        if ca.is_some() || insecure {
+            bail!("A TLS backend must be enabled to use a custom CA or insecure mode");
         }
 
         let client = builder.build()?;
-        let target = normalize_router_url(url)?;
 
         Ok(G5tsClient {
             target,

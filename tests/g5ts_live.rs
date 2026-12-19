@@ -3,6 +3,7 @@
 //! ```sh
 //! ZTE_G5TS_URL=https://192.168.0.1 ZTE_G5TS_PASSWORD=... cargo test --test g5ts_live -- --ignored --test-threads=1
 //! ```
+//! For privately issued certificates, set ZTE_G5TS_CA_CERT to a trusted PEM certificate.
 //! Only read-only calls and writes that are restored right away are made here.
 
 #![cfg(feature = "g5ts")]
@@ -13,7 +14,11 @@ use zte_cpe_rs::g5ts::{G5tsClient, UbusError};
 async fn client() -> Option<G5tsClient> {
     let url = std::env::var("ZTE_G5TS_URL").ok()?;
     let password = std::env::var("ZTE_G5TS_PASSWORD").ok()?;
-    let mut client = G5tsClient::new(&url).expect("client");
+    let mut client = match std::env::var_os("ZTE_G5TS_CA_CERT") {
+        Some(path) => G5tsClient::with_ca(&url, std::path::Path::new(&path)),
+        None => G5tsClient::new(&url),
+    }
+    .expect("client");
     client.login(&password).await.expect("login");
     Some(client)
 }
