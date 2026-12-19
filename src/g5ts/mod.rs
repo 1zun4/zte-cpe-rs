@@ -182,7 +182,7 @@ struct Session {
     token: Option<String>,
     aes_key: Option<[u8; 32]>,
     /// Kept so the client can log in again when the router drops the session.
-    password: Option<String>,
+    password: Option<zeroize::Zeroizing<String>>,
     /// `webtoken="..."` exactly as set by the router. Plain HTTP paths (logs, backups)
     /// answer 405 unless the value is sent back with its quotes, which reqwest's cookie
     /// store strips.
@@ -289,7 +289,7 @@ impl G5tsClient {
                 {
                     let mut s = self.session.write().unwrap();
                     s.token = Some(token);
-                    s.password = Some(password.to_string());
+                    s.password = Some(zeroize::Zeroizing::new(password.to_string()));
                 }
                 if let Err(e) = self.setup_encryption().await {
                     log::warn!("encryption setup failed: {e:#}");

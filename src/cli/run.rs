@@ -4,14 +4,17 @@ use crate::cli::args::{Cli, Command};
 use crate::cli::client::Client;
 use crate::cli::output::{ok, print_json};
 
-pub async fn run(cli: Cli) -> Result<()> {
+pub async fn run(mut cli: Cli) -> Result<()> {
     let mut client = Client::new(cli.model, &cli.url)?;
 
+    let password = cli.read_password()?;
     client
         .router()
-        .login(&cli.password)
+        .login(&password)
         .await
         .with_context(|| format!("failed to login to {} at {}", cli.model, cli.url))?;
+
+    drop(password);
 
     let result = execute(&mut client, cli.command).await;
     let logout_result = client.router().logout().await;

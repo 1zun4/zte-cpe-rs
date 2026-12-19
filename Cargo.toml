@@ -17,6 +17,8 @@ path = "src/main.rs"
 required-features = ["cli"]
 
 [dependencies]
+rpassword = { version = "7", optional = true }
+zeroize = "1"
 log = "0.4"
 reqwest = { version = "0.11", default-features = false, features = ["json", "cookies"] }
 serde = { version = "1.0", features = ["derive"] }
@@ -39,7 +41,7 @@ tokio = { version = "1", features = ["full"] }
 
 [features]
 default = ["tls-rustls", "mf289f", "g5ts"]
-cli = ["dep:clap", "tokio/macros", "tokio/rt-multi-thread", "tokio/io-std", "mf289f", "g5ts"]
+cli = ["dep:rpassword", "dep:clap", "tokio/macros", "tokio/rt-multi-thread", "tokio/io-std", "mf289f", "g5ts"]
 
 # Router model support
 mf289f = []
